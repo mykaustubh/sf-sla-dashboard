@@ -664,7 +664,8 @@
    "Body": "Hi Alex,\n\nThanks for sharing the details, let us check this.\n\nRegards,\nPriya",
    "Clean": "Hi Alex,\n\nThanks for sharing the details, let us check this.\n\nRegards,\nPriya",
    "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
-   "HasAttachment": false
+   "HasAttachment": false,
+   "Html": "<div style=\"font-family:Arial\">Hi Alex,<br><br>Thanks for sharing the details, let us check this.<br><br>Best Regards,<br>Priya Nair<br><br><br>--------------- Original Message ---------------<br><b>From:</b> Alex Morgan [alex.morgan@northwind.example]<br><b>Sent:</b> 11/23/2026, 7:17 PM<br><b>To:</b> support@lambdatest.com<br><b>Subject:</b> Re: Queue timeouts<br><br>Hi Priya, I used the Fetch Devices API\u2026<br><br>--------------- Original Message ---------------<br><b>From:</b> Priya Nair [support@lambdatest.com]<br><b>Sent:</b> 11/23/2026, 5:10 PM<br>Just a gentle follow up on this.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.<br>Older line.</div>"
   },
   {
    "Id": "02sdemo014",

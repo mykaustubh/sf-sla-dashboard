@@ -179,7 +179,11 @@ dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap
 .ext{font-size:10px;font-weight:800;text-transform:uppercase;border:1px solid var(--border);border-radius:6px;padding:6px 0;text-align:center;color:var(--text-secondary)}
 .msg-row.open{max-width:100%;justify-self:stretch}
 a.btn{text-decoration:none;display:inline-block}
-.msg-row.open .bubble{width:100%}
+.msg-row.open .bubble{width:100%;padding-top:0}
+.msg-row.open .bubble .meta{position:sticky;top:45px;z-index:2;background:inherit;padding:10px 0 8px;margin:0 -1px;border-bottom:1px solid transparent}
+.msg-row.open .bubble{background-clip:padding-box}
+.collapse-top{order:9;margin-left:auto;border:1px solid var(--border);background:var(--surface-1);color:var(--brand);font-weight:700;font-size:12px;border-radius:999px;padding:4px 12px;cursor:pointer}
+.collapse-top:hover{background:var(--brand);color:#fff;border-color:var(--brand)}
 .mail{margin-top:8px;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;overflow:hidden}
 .mail-head{padding:10px 14px;border-bottom:1px solid var(--border);font-size:12.5px;display:grid;gap:2px;background:var(--surface-2)}
 .mail-head span{display:inline-block;width:62px;color:var(--text-secondary)}
@@ -960,7 +964,7 @@ function bubbleHtml(M, e, colors){
   return `<div class="msg-row ${out ? "out" : "in"} ${open ? "open" : ""}" data-row="${esc(e.Id)}">
     <div class="av" title="${esc(name)}">${esc(initials(name))}</div>
     <div class="bubble">
-      <div class="meta"><b>${esc(name)}</b><span>${esc(role)} · ${fmtDT(e.t)}</span>
+      <div class="meta">${open ? `<button class="collapse-top" data-exp="${esc(e.Id)}" title="Collapse this email">▲ Collapse</button>` : ""}<b>${esc(name)}</b><span>${esc(role)} · ${fmtDT(e.t)}</span>
         ${color ? sentiChip(color) : ""}${files.length || e.HasAttachment ? `<span class="clip">📎 ${files.length || ""} attachment${files.length===1?"":"s"}</span>` : ""}</div>
       ${open ? `<div class="mail" data-mail="${esc(e.Id)}">${mailHeadHtml(e)}<div class="mail-body"></div>${mailFilesHtml(M, files)}</div>`
              : `<div class="body clamp">${esc(preview)}</div>`}
@@ -994,7 +998,7 @@ function mailFilesHtml(M, files){
 const QUOTE_SEL = [".gmail_quote", "#divRplyFwdMsg", "#appendonsend", "div[id^='mail-editor-reference-message']",
   ".yahoo_quoted", "blockquote[type='cite']", "#OLK_SRC_BODY_SECTION", "div[style*='border-top:solid #E1E1E1']", "div[style*='border-top: solid #E1E1E1']",
   "div[style*='border-top:solid #B5C4DF']", "hr#stopSpelling"];
-const QUOTE_TEXT = /(-{3,}\s*(Original|Forwarded) Message|^On .{4,300}wrote:\s*$|^\s*From:\s.+(Sent|Date):|^\s*_{8,}\s*$)/im;
+const QUOTE_TEXT = /(-{3,}\s*(Original|Forwarded) Message|(Original|Forwarded) Message\s*-{3,}|^\s*On .{4,300}wrote:\s*$|^\s*From:\s.+(Sent|Date):|^\s*_{8,}\s*$)/im;
 
 function emailDoc(M, e){
   const files = emailAttachments(M, e.Id).map(a => fileInfo(M, a));
@@ -1027,24 +1031,38 @@ function emailDoc(M, e){
 function foldQuoted(doc){
   const ready = doc.querySelector(".sf-quoted");
   if (ready) return {btn: doc.querySelector(".sf-quote-toggle"), box: ready};
+  const before = (x, y) => !y || !!(y.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING);
   let start = null;
-  // the earliest quote marker in the document wins
-  QUOTE_SEL.forEach(sel => doc.querySelectorAll(sel).forEach(el => {
-    if (el !== doc.body && (!start || (start.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))) start = el;
-  }));
-  // Outlook puts a divider line just before the quoted header; fold it too
-  if (start){ let p = start.previousElementSibling; while (p && (p.tagName === "HR" || (p.id === "appendonsend"))){ start = p; p = p.previousElementSibling; } }
-  if (!start){
-    const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-    let n, acc = "";
-    while ((n = w.nextNode())){
-      if (QUOTE_TEXT.test(n.textContent) || (/^\s*From:\s*$/.test(n.textContent) && /Sent:/.test((n.parentElement && n.parentElement.parentElement || n.parentElement).textContent))){
-        start = n.parentElement; break;
-      }
+  // 1) quote containers that mail clients add (Gmail, Outlook, Apple Mail…)
+  QUOTE_SEL.forEach(sel => doc.querySelectorAll(sel).forEach(el => { if (el !== doc.body && before(el, start)) start = el; }));
+  if (start){ let p = start.previousElementSibling; while (p && (p.tagName === "HR" || p.id === "appendonsend")){ start = p; p = p.previousElementSibling; } }
+  // 2) the first marker line in the text ("--- Original Message ---", "On … wrote:", "From: … Sent:")
+  const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  let n, hit = null;
+  while ((n = w.nextNode())){
+    const t = n.textContent.replace(/ /g, " ");
+    const m = t.match(QUOTE_TEXT);
+    if (m){
+      // fold from the marker itself, not from its parent (which may also hold the reply)
+      const idx = t.search(QUOTE_TEXT);
+      hit = idx > 0 && t.slice(0, idx).trim() ? n.splitText(idx) : n;
+      break;
+    }
+    if (/^\s*From:\s*$/.test(t)){
+      const blk = n.parentElement && (n.parentElement.closest("p,div,td,li") || n.parentElement);
+      if (blk && /Sent:|Date:/.test(blk.textContent)){ hit = blk; break; }
     }
   }
+  // 3) markers split across tags, e.g. <span>-----</span><span>Original Message</span>
+  if (!hit){
+    for (const el of doc.body.querySelectorAll("p,div,span,font,b,td")){
+      const t = el.textContent.replace(/ /g, " ");
+      if (t.length < 300 && /-{3,}\s*(Original|Forwarded) Message|(Original|Forwarded) Message\s*-{3,}/i.test(t)){ hit = el; break; }
+    }
+  }
+  if (hit && before(hit, start)) start = hit;
   if (!start || start === doc.body) return false;
-  // keep the reply itself: never fold if almost nothing comes before it
+  // keep the reply itself: never fold when nothing comes before the marker
   const pre = doc.createRange(); pre.setStart(doc.body, 0); pre.setEndBefore(start);
   if (pre.toString().trim().length < 2) return false;
   const r = doc.createRange(); r.setStartBefore(start); r.setEndAfter(doc.body.lastChild);
