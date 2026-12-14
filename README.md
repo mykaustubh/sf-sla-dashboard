@@ -52,6 +52,7 @@ Install Python from python.org if `py` isn't found. The Keychain option is macOS
 | `--port 8768` or `SF_SLA_PORT=8768` | Uses another port |
 | `SF_SLA_NO_BROWSER=1` | Doesn't open the browser on start |
 | `SF_API_VERSION=62.0` | Salesforce API version |
+| `SF_ARR_FIELD=ARR__c` | Account field used for ARR bands (auto-detected if not set) |
 | `ANTHROPIC_MODEL` | Claude model for the AI brief (default `claude-sonnet-5-5`) |
 
 Ports used next to the L3 dashboards: **8765** for L3 local, **8766** for L3 token and **8767** for SF SLA. All three can run at the same time.
@@ -102,6 +103,18 @@ The server uses the first of these places that has all three Salesforce values. 
 ---
 
 ## What's on the page
+
+### Home: open tickets by customer ARR
+
+- **Tiles** for $200K+ customers, all active tickets, Escalated and ACR (awaiting customer). Click a tile to list its accounts.
+- **Donut chart** of active (not closed) tickets by the account's ARR band: **$200K+**, **$100K–200K**, **$50K–100K**, **below $50K** and **No ARR**. Change the thresholds in Settings.
+- Click a slice or band to see its **accounts**, each with ARR, active ticket count and a count per status (for example `5 Open · 3 In progress · 6 Escalated · 2 ACR`). Filter or sort by ARR, tickets or name.
+- Click a **status count**, or an account name, to see that account's **tickets** in an inbox-style list. Switch between Active and Incl. closed.
+- Click a **ticket** to open it in the **reading pane** on the right, like Gmail. Use **j / k** for the next or previous ticket, **Esc** to close, and **⤢ Full width** to hide the list.
+- **Search by account name** in the top box (for example `kriya`), then pick an account and a ticket. Case numbers, links and Ids in the same box open the case directly.
+- The ARR field is found by label on Account (`ARR` or `Annual Recurring Revenue`). Set `SF_ARR_FIELD=<API name>` to pick one. Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
+
+### Case view
 
 - **SLA matrix**: milestones with Met or Violated, the business-hours target, time taken or time left, and the due date. Jira and Due Date rows appear when those fields exist on the case.
 - **Who had the case**: time with us, with the customer and closed (calendar time). It also shows an owner track, email markers and how often the case was reopened.

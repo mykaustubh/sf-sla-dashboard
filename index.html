@@ -196,22 +196,121 @@ a.btn{text-decoration:none;display:inline-block}
 .file{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
 .file .fn{display:grid;min-width:0}.file .fn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .att .ext img{width:42px;height:32px;object-fit:cover;border-radius:4px;display:block;margin:-6px auto}
+
+/* ---- shell: list on the left, reading pane on the right (like Gmail) */
+.home-link{color:inherit;text-decoration:none}
+.shell{display:grid;grid-template-columns:minmax(0,1fr);gap:0;height:calc(100vh - 57px)}
+.nav{overflow:auto;padding:18px 22px 40px;container-type:inline-size;container-name:nav}
+.pane{display:none;overflow:auto;border-left:1px solid var(--border);background:var(--bg);container-type:inline-size;container-name:pane}
+.shell.reading{grid-template-columns:minmax(360px,32%) minmax(0,1fr)}
+.shell.reading .pane{display:block}
+.shell.full{grid-template-columns:0 minmax(0,1fr)}
+.shell.full .nav{display:none}
+.pane-bar{position:sticky;top:0;z-index:4;display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--surface-1);border-bottom:1px solid var(--border)}
+.pane-bar .sp{flex:1}
+.pane .wrap{max-width:none;margin:14px 0;padding:0 16px}
+@container pane (max-width: 1050px){ .cols{grid-template-columns:1fr} .brief-grid{grid-template-columns:1fr} .msg-row{max-width:100%} .sl-body{grid-template-columns:1fr} .ball{border-right:0;border-bottom:1px solid var(--border)} }
+
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin-bottom:14px;color:var(--text-secondary)}
+.crumbs button{border:0;background:none;color:var(--brand);padding:2px 4px;border-radius:4px;font-weight:600}
+.crumbs button:hover{background:var(--brand-soft)}
+.crumbs b{color:var(--text-primary)}
+.h1{font-size:22px;font-weight:750;margin:0 0 2px;letter-spacing:-.2px}
+.hsub{color:var(--text-secondary);font-size:13px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s,transform .15s;text-align:left;font:inherit;color:inherit}
+.tile:hover{box-shadow:0 6px 18px rgba(1,68,134,.10);transform:translateY(-1px)}
+.tile .k{font-size:12px;color:var(--text-secondary);font-weight:600}
+.tile .v{font-size:28px;font-weight:750;letter-spacing:-.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--text-muted)}
+.donut-card{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:center;padding:20px 22px}
+.donut svg{width:100%;height:auto;display:block}
+.donut .slice{cursor:pointer;transition:opacity .15s, transform .15s;transform-origin:150px 150px}
+.donut .slice:hover{transform:scale(1.035)}
+.donut.hovering .slice:not(.hot){opacity:.45}
+.legend-t{width:100%;border-collapse:separate;border-spacing:0 6px}
+.legend-t th{background:none;padding:0 10px 2px;font-size:11.5px;border:0}
+.legend-t td{padding:10px;border:0;background:var(--surface-2);font-variant-numeric:tabular-nums}
+.legend-t tr.row{cursor:pointer}
+.legend-t tr.row:hover td{background:var(--brand-soft)}
+.legend-t td:first-child{border-radius:8px 0 0 8px}.legend-t td:last-child{border-radius:0 8px 8px 0}
+.legend-t .band{display:flex;align-items:center;gap:10px;font-weight:650}
+.sq{width:12px;height:12px;border-radius:3px;flex:none}
+.bar{height:6px;border-radius:3px;background:var(--border);overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--brand)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.toolbar input{flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--surface-1);color:var(--text-primary)}
+.seg2{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-1)}
+.seg2 button{border:0;background:none;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--text-secondary)}
+.seg2 button.on{background:var(--brand);color:#fff}
+/* account rows */
+.acc-list{display:grid;gap:8px}
+.acc{display:grid;grid-template-columns:minmax(180px,1.3fr) 96px 64px minmax(0,3fr);gap:12px;align-items:center;background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:11px 14px;transition:border-color .15s, box-shadow .15s}
+.acc:hover{border-color:#b9d3f7;box-shadow:0 4px 14px rgba(1,68,134,.07)}
+.acc .nm{font-weight:650;border:0;background:none;padding:0;text-align:left;color:var(--text-primary);font-size:14px;cursor:pointer}
+.acc .nm:hover{color:var(--brand);text-decoration:underline}
+.acc .arr{font-variant-numeric:tabular-nums;color:var(--text-secondary);font-size:13px}
+.acc .tot{font-weight:750;font-size:18px;font-variant-numeric:tabular-nums;border:0;background:none;padding:0;cursor:pointer;color:var(--text-primary);text-align:left}
+.acc .tot small{display:block;font-size:10.5px;color:var(--text-muted);font-weight:600}
+.stchips{display:flex;flex-wrap:wrap;gap:6px}
+.stc{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface-2);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;font-weight:600;cursor:pointer;color:var(--text-primary);font-family:inherit}
+.stc b{display:inline-grid;place-items:center;min-width:22px;height:20px;border-radius:999px;padding:0 6px;color:#fff;font-size:11.5px}
+.stc:hover{border-color:var(--brand)}
+.stc.on{outline:2px solid var(--brand);outline-offset:1px}
+.st-esc b{background:#ba0517}.st-acr b{background:#a96404}.st-prog b{background:#0176d3}.st-open b{background:#3e3e3c}
+.st-hold b{background:#747474}.st-call b{background:#6a4ce2}.st-closed b{background:#2e844a}.st-other b{background:#5c5c5c}
+@container nav (max-width: 720px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .donut-card{grid-template-columns:1fr}
+  .donut{max-width:260px;margin:0 auto}
+  .acc{grid-template-columns:minmax(0,1fr) auto auto}
+  .acc .stchips{grid-column:1 / -1}
+}
+/* case rows (inbox style) */
+.cases{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.crow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:4px 12px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;align-items:center;position:relative}
+.crow:last-child{border-bottom:0}
+.crow:hover{background:var(--surface-2)}
+.crow.sel{background:var(--brand-soft)}
+.crow.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.crow .num{font-weight:750;font-variant-numeric:tabular-nums;color:var(--brand-ink)}
+.crow .subj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.crow .age{font-size:12px;color:var(--text-muted);white-space:nowrap;text-align:right}
+.crow .meta2{grid-column:2 / -1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--text-secondary)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid var(--border)}
+.pr-High{color:var(--bad-ink);background:var(--bad-bg);border-color:transparent}
+.pr-Critical{color:#fff;background:#ba0517;border-color:transparent}
+.skeleton{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--surface-2),var(--border),var(--surface-2));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.acc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.acc-badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0176d3,#032d60)}
+.nav-warn{margin-bottom:12px}
 @media (max-width:1100px){.cols{grid-template-columns:1fr}.brief-grid{grid-template-columns:1fr}.msg-row{max-width:100%}}
 </style>
 </head>
 <body>
 <div class="viz-root">
   <div class="top">
-    <h1>Case SLA Dashboard</h1>
+    <h1><a href="#" id="homeLink" class="home-link">SF Case Dashboard</a></h1>
     <form id="caseForm">
-      <input id="ref" aria-label="Case URL, Id or number" placeholder="Case link, Case Id (500…) or Case Number (e.g. 00012345)" autocomplete="off">
-      <button class="btn primary" id="loadBtn">Load</button>
+      <input id="ref" aria-label="Account name, case number, link or Id" placeholder="Search an account name, or paste a case number / link / Id" autocomplete="off">
+      <button class="btn primary" id="loadBtn">Go</button>
     </form>
     <span class="conn" id="conn">Not connected</span>
     <button class="btn" id="settingsBtn">Settings</button>
   </div>
 
-  <div class="wrap" id="app"><div class="card empty">Enter a case and press Load.</div></div>
+  <div class="shell" id="shell">
+    <aside class="nav" id="nav"><div class="card empty">Loading overview…</div></aside>
+    <section class="pane" id="pane">
+      <div class="pane-bar">
+        <button class="btn sm" id="paneClose" title="Close (Esc)">✕ Close</button>
+        <button class="btn sm" id="paneFull" title="Hide the list">⤢ Full width</button>
+        <span class="sp"></span><span class="small muted" id="paneHint"></span>
+      </div>
+      <div class="wrap" id="app"></div>
+    </section>
+  </div>
 <div id="tip" role="tooltip"></div>
 <dialog id="settings">
   <form method="dialog" id="credForm">
@@ -227,6 +326,7 @@ a.btn{text-decoration:none;display:inline-block}
       <div class="small muted">How statuses map to the “who had the case” bar. One status per line; anything not listed counts as <b>with us</b>.</div>
       <label>Statuses that mean “with customer”<textarea id="fCustomer"></textarea></label>
       <label>Statuses that mean “closed”<textarea id="fClosed"></textarea></label>
+      <label>ARR bands for the overview (USD, high to low, comma separated)<input type="text" id="fBands" placeholder="200000, 100000, 50000"></label>
       <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
       <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
       <div class="small muted" id="aiNote">AI case brief (optional). Without a key, the brief and sentiment are rule-based.</div>
@@ -320,6 +420,7 @@ function openSettings(){
   $("#fCustomer").value = store.get("customer", DEFAULT_CUSTOMER).join("\n");
   $("#fClosed").value = store.get("closed", DEFAULT_CLOSED).join("\n");
   $("#fJira").value = store.get("jira", "");
+  $("#fBands").value = store.get("bands", DEFAULT_BANDS).join(", ");
   if (!$("#fDomain").value && STATUS && STATUS.domain) $("#fDomain").value = STATUS.domain;
   $("#credMsg").textContent = ""; $("#credMsg").className = "msg";
   $("#settings").showModal();
@@ -329,7 +430,10 @@ function saveMapping(){
   store.set("customer", lines("#fCustomer"));
   store.set("closed", lines("#fClosed"));
   store.set("jira", $("#fJira").value.trim());
+  const bands = $("#fBands").value.split(/[,\s]+/).map(Number).filter(n => n > 0).sort((a,b) => b - a);
+  store.set("bands", bands.length ? bands : DEFAULT_BANDS);
   if (DATA) render(DATA);
+  if (OV) renderNav();
 }
 $("#settingsBtn").onclick = openSettings;
 $("#saveMapBtn").onclick = () => { saveMapping(); const m=$("#credMsg"); m.className="msg ok"; m.textContent="Mapping saved in this browser."; };
@@ -343,7 +447,7 @@ $("#connectBtn").onclick = async () => {
     m.className = "msg ok";
     m.textContent = "Connected." + (r.keychain ? " Saved to the macOS Keychain." : "") + (r.warning ? " " + r.warning : "");
     await refreshStatus();
-    setTimeout(() => { $("#settings").close(); loadCase(); }, 600);
+    setTimeout(() => { $("#settings").close(); loadOverview(true); }, 600);
   }catch(e){ m.className = "msg err"; m.textContent = e.message; }
 };
 $("#forgetBtn").onclick = async () => {
@@ -354,12 +458,12 @@ $("#forgetBtn").onclick = async () => {
 };
 
 // ---------- load
-$("#caseForm").onsubmit = e => { e.preventDefault(); loadCase(); };
-async function loadCase(){
-  const ref = $("#ref").value.trim() || DEFAULT_REF;
-  if (!ref){ $("#app").innerHTML = `<div class="card empty">Paste a Case link, Case Id (500…) or Case Number and press Load.</div>`; return; }
-  store.set("ref", ref);
+$("#caseForm").onsubmit = e => { e.preventDefault(); go($("#ref").value); };
+async function loadCase(refArg){
+  const ref = (refArg || "").trim();
+  if (!ref) return;
   if (!STATUS.configured){ openSettings(); return; }
+  openPane();
   $("#loadBtn").disabled = true;
   $("#app").innerHTML = `<div class="card empty">Loading case from Salesforce…</div>`;
   try{
@@ -369,6 +473,7 @@ async function loadCase(){
     if (num){
       document.title = `Case ${num} · ${DATA.case.Subject || "SLA Dashboard"}`;
       try{ history.replaceState(null, "", location.pathname + "?case=" + encodeURIComponent(num)); }catch{}
+      OPEN_CASE = num; markSelected();
     }
   }catch(e){
     $("#app").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`;
@@ -557,6 +662,11 @@ function render(d){
       </div>
     </div>`;
   const cn = $("#copyNum"); if (cn) cn.onclick = async () => { try{ await navigator.clipboard.writeText(c.CaseNumber); cn.textContent = "Copied"; }catch{} };
+  const at = $("#accTickets");
+  if (at) at.onclick = () => {
+    const a = findAcc(at.dataset.id) || {id: at.dataset.id, name: at.dataset.name, arr: null, total: 0, byStatus: {}};
+    NAV = {level: "account"}; openAccount(a, "");
+  };
   bindTips(M);
   bindThread(M);
   bindBrief(M);
@@ -963,7 +1073,6 @@ function pickField(fields, rec, re, exclude){
   const f = (fields || []).find(f => (re.test(f.label) || re.test(f.name)) && rec[f.name] != null && rec[f.name] !== "" && !isSfId(rec[f.name]) && !(exclude && exclude.test(f.label)));
   return f ? {label: f.label, value: rec[f.name], type: f.type} : null;
 }
-const money = v => typeof v === "number" ? "$" + v.toLocaleString() : v;
 
 function customerHtml(M){
   const d = M.d, rel = d.related || {}, acc = d.account || {}, af = d.accountFields || [];
@@ -982,8 +1091,8 @@ function customerHtml(M){
   const nameOf = a => others.get(a) !== a ? others.get(a) : a.split("@")[0].split(/[._]/).map(w => w[0] ? w[0].toUpperCase() + w.slice(1) : w).join(" ");
   const row = (k, v, stack) => v ? `<div class="kv2${stack?" stack":""}"><span>${k}</span><span>${v}</span></div>` : "";
   return `<div class="card"><div class="card-h"><h3>Customer</h3></div>
-    ${row("Account", rel.Account ? link(M.c.AccountId, rel.Account.Name) : "—")}
-    ${row(esc(arr ? arr.label : "ARR"), arr ? esc(money(arr.value)) : "")}
+    ${row("Account", rel.Account ? `${link(M.c.AccountId, rel.Account.Name)}${M.c.AccountId ? `<br><button class="linkbtn" id="accTickets" data-id="${esc(M.c.AccountId)}" data-name="${esc(rel.Account.Name)}">See all tickets ›</button>` : ""}` : "—")}
+    ${row(esc(arr ? arr.label : "ARR"), arr ? esc(typeof arr.value === "number" ? money(arr.value, false) : arr.value) : "")}
     ${row(esc(tenant ? tenant.label : "Tenant"), tenant ? esc(tenant.value) : "")}
     ${row("Contact", rel.Contact ? `${link(M.c.ContactId, rel.Contact.Name)}${rel.Contact.Email ? `<br><span class="sub">${esc(rel.Contact.Email)}</span>` : ""}` : "—")}
     ${row("Also on the thread", [...others.keys()].map(a => `<span title="${esc(a)}">${esc(nameOf(a))}</span>`).join("<br>"))}
@@ -1055,15 +1164,310 @@ function bindBrief(M){
   };
 }
 
+// =====================================================================
+// Overview → band → account → tickets → reading pane
+// =====================================================================
+const DEFAULT_BANDS = [200000, 100000, 50000];
+const BAND_COLORS = ["#0b3a75", "#1f6fd1", "#5a9ae6", "#a6c8f2", "#c9c9c9"];   // ordered high → low ARR, grey = no ARR
+let OV = null, NAV = {level: "home"}, OPEN_CASE = null, CASES = null;
+const SHORT = {"Awaiting For Customer": "ACR", "Awaiting Customer Response": "ACR", "Awaiting Customer": "ACR",
+  "Customer Call Scheduled": "Call scheduled", "In-Progress": "In progress"};
+const shortSt = st => SHORT[st] || st;
+function stClass(st){
+  const s = String(st || "").toLowerCase();
+  if (/escalat/.test(s)) return "st-esc";
+  if (/await|customer response|pending customer/.test(s)) return "st-acr";
+  if (/progress|working|investigat/.test(s)) return "st-prog";
+  if (/call/.test(s)) return "st-call";
+  if (/hold/.test(s)) return "st-hold";
+  if (/closed|resolved|merged/.test(s)) return "st-closed";
+  if (/^open|new/.test(s)) return "st-open";
+  return "st-other";
+}
+function money(v, short = true){
+  if (v == null || isNaN(v)) return "—";
+  if (!short) return "$" + Math.round(v).toLocaleString();
+  const a = Math.abs(v);
+  if (a >= 1e6) return "$" + (v/1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+  if (a >= 1e3) return "$" + (v/1e3).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K";
+  return "$" + Math.round(v);
+}
+function bands(){
+  const t = store.get("bands", DEFAULT_BANDS);
+  const out = [{label: `${money(t[0])}+`, min: t[0], max: Infinity}];
+  for (let i = 1; i < t.length; i++) out.push({label: `${money(t[i])} – ${money(t[i-1])}`, min: t[i], max: t[i-1]});
+  out.push({label: `Below ${money(t[t.length-1])}`, min: -Infinity, max: t[t.length-1]});
+  out.push({label: "No ARR on account", none: true});
+  return out.map((b, i) => ({...b, idx: i, color: b.none ? BAND_COLORS[4] : BAND_COLORS[Math.min(i, 3)]}));
+}
+const inBand = (a, b) => b.none ? a.arr == null : (a.arr != null && a.arr >= b.min && a.arr < b.max);
+const ago = iso => { const d = Date.now() - sfDate(iso); const m = Math.round(d/60000);
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m/60)}h` : `${Math.round(m/1440)}d`; };
+
+async function loadOverview(refresh){
+  $("#nav").innerHTML = `<div class="card pad"><div class="skeleton" style="width:40%"></div><br><div class="skeleton"></div><br><div class="skeleton" style="width:70%"></div></div>`;
+  try{
+    OV = await api("/sf-sla/api/overview" + (refresh ? "?refresh=1" : ""));
+    renderNav();
+  }catch(e){ $("#nav").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
+}
+
+function go(v){
+  v = (v || "").trim();
+  if (!v) return;
+  const looksCase = /^\s*(case\s*(number|no\.?|#)?\s*[:#]?\s*)?#?\s*\d{3,10}\s*$/i.test(v) || /\b500[A-Za-z0-9]{12}/.test(v) || /^https?:\/\//i.test(v);
+  if (looksCase) loadCase(v);
+  else searchAccounts(v);
+}
+
+async function searchAccounts(q){
+  NAV = {level: "search", q};
+  $("#nav").innerHTML = crumbs() + `<div class="card pad"><div class="skeleton"></div></div>`;
+  try{
+    const r = await api("/sf-sla/api/account-search?q=" + encodeURIComponent(q));
+    NAV.results = r.accounts;
+    renderNav();
+  }catch(e){ $("#nav").innerHTML = crumbs() + `<div class="banner bad">${esc(e.message)}</div>`; }
+}
+
+function crumbs(){
+  const parts = [`<button data-nav="home">Overview</button>`];
+  if (NAV.level === "search") parts.push(`<span>›</span><b>Search “${esc(NAV.q)}”</b>`);
+  if (NAV.band != null && NAV.level !== "search" && NAV.level !== "home"){
+    const b = bands()[NAV.band];
+    parts.push(`<span>›</span>` + (NAV.level === "band" ? `<b>${esc(b.label)}</b>` : `<button data-nav="band">${esc(b.label)}</button>`));
+  }
+  if (NAV.tile && NAV.level === "account") parts.push(`<span>›</span><button data-nav="tile">${{all: "All active tickets", esc: "Escalated tickets", acr: "Awaiting customer (ACR)"}[NAV.tile]}</button>`);
+  if (NAV.from === "search" && NAV.level === "account") parts.push(`<span>›</span><button data-nav="search">Search “${esc(NAV.q)}”</button>`);
+  if (NAV.level === "account") parts.push(`<span>›</span><b>${esc(NAV.account.name)}</b>`);
+  return `<div class="crumbs">${parts.join("")}</div>`;
+}
+
+function renderNav(){
+  const tp = $("#tip"); if (tp) tp.style.display = "none";
+  if (!OV && NAV.level !== "search") return;
+  let h = crumbs();
+  (OV && OV.warnings || []).forEach(w => h += `<div class="banner warn nav-warn">${esc(w)}</div>`);
+  if (NAV.level === "band" && NAV.tile) return renderTile(NAV.tile);
+  if (NAV.level === "home") h += homeHtml();
+  else if (NAV.level === "band") h += bandHtml();
+  else if (NAV.level === "search") h += searchHtml();
+  else if (NAV.level === "account") h += accountHtml();
+  $("#nav").innerHTML = h;
+  bindNav();
+}
+
+function homeHtml(){
+  const B = bands();
+  const acc = OV.accounts;
+  const stats = B.map(b => { const as = acc.filter(a => inBand(a, b)); return {...b, accounts: as.length, tickets: as.reduce((s, a) => s + a.total, 0)}; });
+  const total = OV.openCases;
+  const tot = st => acc.reduce((s, a) => s + (a.byStatus[st] || 0), 0);
+  const esc_ = OV.statuses.filter(s => stClass(s) === "st-esc").reduce((s, st) => s + tot(st), 0);
+  const acr = OV.statuses.filter(s => stClass(s) === "st-acr").reduce((s, st) => s + tot(st), 0);
+  const hi = stats[0];
+  return `
+    <div class="h1">Open tickets by customer ARR</div>
+    <div class="hsub">${total.toLocaleString()} active tickets across ${acc.length} accounts · ARR from <b>${esc(OV.arrField ? OV.arrField.label : "—")}</b>
+      · updated ${ago(OV.generatedAt)} ago <button class="btn sm" id="ovRefresh">↻ Refresh</button></div>
+    <div class="tiles">
+      <button class="tile" data-band="0"><div class="k">${esc(hi.label)} customers</div><div class="v">${hi.tickets}</div><div class="s">tickets · ${hi.accounts} accounts</div></button>
+      <button class="tile" data-tile="all"><div class="k">All active tickets</div><div class="v">${total}</div><div class="s">${acc.length} accounts</div></button>
+      <button class="tile" data-tile="esc"><div class="k">Escalated</div><div class="v" style="color:var(--bad-ink)">${esc_}</div><div class="s">${total ? Math.round(esc_/total*100) : 0}% of active</div></button>
+      <button class="tile" data-tile="acr"><div class="k">Awaiting customer (ACR)</div><div class="v" style="color:var(--warn-ink)">${acr}</div><div class="s">ball with the customer</div></button>
+    </div>
+    <div class="card donut-card">
+      <div class="donut" id="donut">${donutSvg(stats, total)}</div>
+      <div>
+        <table class="legend-t"><thead><tr><th>ARR band</th><th style="text-align:right">Tickets</th><th style="text-align:right">Accounts</th><th style="width:30%">Share</th></tr></thead>
+        <tbody>${stats.map(b => `<tr class="row" data-band="${b.idx}">
+          <td><span class="band"><span class="sq" style="background:${b.color}"></span>${esc(b.label)}</span></td>
+          <td style="text-align:right;font-weight:750">${b.tickets}</td><td style="text-align:right">${b.accounts}</td>
+          <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${total ? b.tickets/total*100 : 0}%;background:${b.color}"></i></div><span class="small muted" style="width:34px;text-align:right">${total ? Math.round(b.tickets/total*100) : 0}%</span></div></td></tr>`).join("")}</tbody></table>
+        <div class="small muted" style="margin-top:6px">Click a slice or a band to see its accounts.</div>
+      </div>
+    </div>
+    <div class="card pad" style="margin-top:14px">
+      <div style="font-weight:700;margin-bottom:10px">Status mix (all active tickets)</div>
+      <div class="stchips">${OV.statuses.map(st => `<span class="stc ${stClass(st)}" title="${esc(st)}"><b>${tot(st)}</b>${esc(shortSt(st))}</span>`).join("")}</div>
+    </div>`;
+}
+
+function donutSvg(stats, total){
+  const R = 130, r = 78, C = 150;
+  const vis = stats.filter(s => s.tickets > 0);
+  if (!total) return `<svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="${(R + r)/2}" fill="none" stroke="var(--border)" stroke-width="${R - r}"/><text x="150" y="156" text-anchor="middle" font-size="16" fill="var(--text-secondary)">No open tickets</text></svg>`;
+  let a0 = -Math.PI / 2, paths = "";
+  const pt = (rad, a) => [C + rad * Math.cos(a), C + rad * Math.sin(a)];
+  vis.forEach(s => {
+    const frac = s.tickets / total, a1 = a0 + frac * Math.PI * 2;
+    let d;
+    if (vis.length === 1){ d = `M${C-R},${C} a${R},${R} 0 1,0 ${2*R},0 a${R},${R} 0 1,0 ${-2*R},0 M${C-r},${C} a${r},${r} 0 1,1 ${2*r},0 a${r},${r} 0 1,1 ${-2*r},0`; }
+    else {
+      const big = a1 - a0 > Math.PI ? 1 : 0;
+      const [x0, y0] = pt(R, a0), [x1, y1] = pt(R, a1), [x2, y2] = pt(r, a1), [x3, y3] = pt(r, a0);
+      d = `M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z`;
+    }
+    const mid = (a0 + a1) / 2, [lx, ly] = pt((R + r) / 2, mid);
+    paths += `<g class="slice" data-band="${s.idx}" data-tip="${esc(s.label)}|${s.tickets} tickets · ${s.accounts} accounts · ${Math.round(frac*100)}%">
+      <path d="${d}" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2" fill-rule="evenodd"/>
+      ${frac >= .06 ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${s.idx >= 2 ? "#0b2545" : "#fff"}" pointer-events="none">${Math.round(frac*100)}%</text>` : ""}</g>`;
+    a0 = a1;
+  });
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="Open tickets by ARR band">${paths}
+    <text x="150" y="146" text-anchor="middle" font-size="34" font-weight="800" fill="var(--text-primary)">${total}</text>
+    <text x="150" y="168" text-anchor="middle" font-size="12" fill="var(--text-secondary)">active tickets</text></svg>`;
+}
+
+function accRowHtml(a, opts = {}){
+  const sts = Object.entries(a.byStatus || {}).sort((x, y) => y[1] - x[1]);
+  return `<div class="acc">
+    <button class="nm" data-acc="${esc(a.id)}">${esc(a.name)}</button>
+    <span class="arr" title="${esc(money(a.arr, false))}">${a.arr != null ? "ARR " + money(a.arr) : "No ARR"}</span>
+    <button class="tot" data-acc="${esc(a.id)}" title="All active tickets">${a.total}<small>active</small></button>
+    <div class="stchips">${sts.map(([st, n]) => `<button class="stc ${stClass(st)}" data-acc="${esc(a.id)}" data-st="${esc(st)}" title="${esc(st)}"><b>${n}</b>${esc(shortSt(st))}</button>`).join("") || `<span class="small muted">No active tickets</span>`}</div>
+  </div>`;
+}
+
+function bandHtml(){
+  const b = bands()[NAV.band];
+  let list = OV.accounts.filter(a => inBand(a, b));
+  if (NAV.filter) list = list.filter(a => a.name.toLowerCase().includes(NAV.filter.toLowerCase()));
+  const sort = NAV.sort || "arr";
+  list = [...list].sort(sort === "arr" ? (x, y) => (y.arr || 0) - (x.arr || 0) : sort === "tickets" ? (x, y) => y.total - x.total : (x, y) => x.name.localeCompare(y.name));
+  const tickets = list.reduce((s, a) => s + a.total, 0);
+  return `<div class="h1"><span class="sq" style="display:inline-block;background:${b.color};margin-right:8px;vertical-align:2px"></span>${esc(b.label)}</div>
+    <div class="hsub">${list.length} accounts · ${tickets} active tickets</div>
+    <div class="toolbar"><input id="bandFilter" placeholder="Filter accounts…" value="${esc(NAV.filter || "")}">
+      <span class="seg2">${[["arr","ARR"],["tickets","Tickets"],["name","Name"]].map(([k,l]) => `<button data-sort="${k}" class="${sort===k?"on":""}">${l}</button>`).join("")}</span></div>
+    <div class="acc-list">${list.map(a => accRowHtml(a)).join("") || `<div class="card empty">No accounts in this band.</div>`}</div>`;
+}
+
+function searchHtml(){
+  const r = NAV.results || [];
+  return `<div class="h1">Accounts matching “${esc(NAV.q)}”</div><div class="hsub">${r.length} found${r.length === 25 ? " (first 25)" : ""}</div>
+    <div class="acc-list">${r.map(a => accRowHtml(a)).join("") || `<div class="card empty">No accounts with that name.</div>`}</div>`;
+}
+
+function accountHtml(){
+  const a = NAV.account;
+  const sts = Object.entries(a.byStatus || {}).sort((x, y) => y[1] - x[1]);
+  const scope = NAV.scope || "open";
+  const rows = CASES == null ? `<div class="pad"><div class="skeleton"></div><br><div class="skeleton" style="width:80%"></div></div>`
+    : CASES.length ? CASES.map(c => `<div class="crow ${OPEN_CASE === c.CaseNumber ? "sel" : ""}" data-case="${esc(c.CaseNumber)}" tabindex="0">
+        <span class="num">${esc(c.CaseNumber)}</span><span class="subj" title="${esc(c.Subject)}">${esc(c.Subject || "(no subject)")}</span><span class="age" title="Opened ${esc(fmtDT(sfDate(c.CreatedDate)))}">${ago(c.CreatedDate)}</span>
+        <span class="meta2"><span class="stc ${stClass(c.Status)}" style="padding:1px 9px;cursor:inherit"><span>${esc(shortSt(c.Status))}</span></span>
+          ${c.Priority ? `<span class="pill pr-${esc(c.Priority)}">${esc(c.Priority)}</span>` : ""}
+          <span>${esc(c.Owner ? c.Owner.Name : "")}</span>${c.Contact && c.Contact.Name ? `<span>· ${esc(c.Contact.Name)}</span>` : ""}</span></div>`).join("")
+    : `<div class="empty" style="padding:30px">No ${scope === "open" ? "active " : ""}tickets${NAV.status ? ` in “${esc(NAV.status)}”` : ""}.</div>`;
+  return `<div class="acc-head"><div class="acc-badge">${esc(initials(a.name))}</div>
+      <div><div class="h1" style="margin:0">${esc(a.name)}</div>
+      <div class="hsub" style="margin:0">${a.arr != null ? `ARR <b>${esc(money(a.arr, false))}</b> · ` : ""}${a.total} active ticket${a.total===1?"":"s"}</div></div></div>
+    <div class="toolbar">
+      <div class="stchips" style="flex:1"><button class="stc st-other ${!NAV.status ? "on" : ""}" data-st=""><b>${a.total}</b>All active</button>
+        ${sts.map(([st, n]) => `<button class="stc ${stClass(st)} ${NAV.status === st ? "on" : ""}" data-st="${esc(st)}" title="${esc(st)}"><b>${n}</b>${esc(shortSt(st))}</button>`).join("")}</div>
+      <span class="seg2"><button data-scope="open" class="${scope==="open"?"on":""}">Active</button><button data-scope="all" class="${scope==="all"?"on":""}">Incl. closed</button></span>
+    </div>
+    <div class="cases">${rows}</div>`;
+}
+
+async function openAccount(acc, status, from){
+  NAV = {...NAV, level: "account", account: acc, status: status || "", scope: NAV.level === "account" && NAV.account && NAV.account.id === acc.id ? NAV.scope : (acc.total ? "open" : "all"), from: from || NAV.from};
+  CASES = null; renderNav();
+  try{
+    const r = await api(`/sf-sla/api/cases?account=${encodeURIComponent(acc.id)}&scope=${NAV.scope}${NAV.status ? "&status=" + encodeURIComponent(NAV.status) : ""}`);
+    CASES = r.cases;
+  }catch(e){ CASES = []; $("#nav").insertAdjacentHTML("afterbegin", `<div class="banner bad">${esc(e.message)}</div>`); }
+  renderNav();
+}
+
+function findAcc(id){
+  return (OV && OV.accounts.find(a => a.id === id)) || (NAV.results || []).find(a => a.id === id) || (NAV.account && NAV.account.id === id ? NAV.account : null);
+}
+
+function bindNav(){
+  const nav = $("#nav");
+  nav.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+    const t = b.dataset.nav;
+    if (t === "home") NAV = {level: "home"};
+    else if (t === "band") NAV = {level: "band", band: NAV.band};
+    else if (t === "search") return searchAccounts(NAV.q);
+    else if (t === "tile") NAV = {level: "band", tile: NAV.tile};
+    renderNav();
+  });
+  nav.querySelectorAll("[data-band]").forEach(el => el.onclick = () => { NAV = {level: "band", band: +el.dataset.band}; renderNav(); nav.scrollTop = 0; });
+  nav.querySelectorAll("[data-tile]").forEach(el => el.onclick = () => {
+    // all / escalated / ACR → accounts across all bands, biggest first
+    NAV = {level: "band", band: null, tile: el.dataset.tile}; renderTile(el.dataset.tile);
+  });
+  const rf = $("#ovRefresh"); if (rf) rf.onclick = () => loadOverview(true);
+  const bf = $("#bandFilter"); if (bf) bf.oninput = () => { NAV.filter = bf.value; const pos = bf.selectionStart; renderNav(); const n = $("#bandFilter"); n.focus(); n.setSelectionRange(pos, pos); };
+  nav.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { NAV.sort = b.dataset.sort; renderNav(); });
+  nav.querySelectorAll(".acc [data-acc]").forEach(b => b.onclick = () => {
+    const a = findAcc(b.dataset.acc); if (!a) return;
+    const band = NAV.band, q = NAV.q, tile = NAV.tile, from = NAV.level === "search" ? "search" : NAV.from;
+    NAV = {level: "account", band, q, tile, from};
+    openAccount(a, b.dataset.st || "", from);
+  });
+  if (NAV.level === "account"){
+    nav.querySelectorAll(".toolbar [data-st]").forEach(b => b.onclick = () => openAccount(NAV.account, b.dataset.st));
+    nav.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => { NAV.scope = b.dataset.scope; openAccount(NAV.account, NAV.status); });
+    nav.querySelectorAll("[data-case]").forEach(r => { r.onclick = () => loadCase(r.dataset.case); r.onkeydown = e => { if (e.key === "Enter") loadCase(r.dataset.case); }; });
+  }
+  const donut = $("#donut");
+  if (donut){
+    const tip = $("#tip");
+    donut.querySelectorAll(".slice").forEach(g => {
+      g.addEventListener("mousemove", ev => { const [t, d] = g.dataset.tip.split("|"); tip.innerHTML = `<b>${t}</b>${d}`; tip.style.display = "block";
+        tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; donut.classList.add("hovering"); g.classList.add("hot"); });
+      g.addEventListener("mouseleave", () => { tip.style.display = "none"; donut.classList.remove("hovering"); g.classList.remove("hot"); });
+    });
+  }
+}
+
+function renderTile(kind){
+  const match = st => kind === "all" ? true : kind === "esc" ? stClass(st) === "st-esc" : stClass(st) === "st-acr";
+  const list = OV.accounts.map(a => ({a, n: Object.entries(a.byStatus).filter(([st]) => match(st)).reduce((s, [, n]) => s + n, 0)}))
+    .filter(x => x.n > 0).sort((x, y) => y.n - x.n || (y.a.arr || 0) - (x.a.arr || 0));
+  const title = {all: "All active tickets", esc: "Escalated tickets", acr: "Awaiting customer (ACR)"}[kind];
+  $("#nav").innerHTML = `<div class="crumbs"><button data-nav="home">Overview</button><span>›</span><b>${title}</b></div>
+    <div class="h1">${title}</div><div class="hsub">${list.reduce((s, x) => s + x.n, 0)} tickets · ${list.length} accounts, most first</div>
+    <div class="acc-list">${list.map(x => accRowHtml(x.a)).join("")}</div>`;
+  bindNav();
+}
+
+function markSelected(){
+  document.querySelectorAll(".crow").forEach(r => r.classList.toggle("sel", r.dataset.case === OPEN_CASE));
+  const n = $("#paneHint"); if (n) n.textContent = OPEN_CASE ? `Case ${OPEN_CASE}` : "";
+}
+function openPane(){ $("#shell").classList.add("reading"); }
+function closePane(){
+  $("#shell").classList.remove("reading", "full"); OPEN_CASE = null; DATA = null; markSelected();
+  $("#app").innerHTML = ""; document.title = "SF Case Dashboard";
+  try{ history.replaceState(null, "", location.pathname); }catch{}
+}
+$("#paneClose").onclick = closePane;
+$("#paneFull").onclick = () => { const s = $("#shell"); s.classList.toggle("full"); $("#paneFull").textContent = s.classList.contains("full") ? "⇤ Show list" : "⤢ Full width"; };
+$("#homeLink").onclick = e => { e.preventDefault(); NAV = {level: "home"}; renderNav(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#settings").open && $("#shell").classList.contains("reading")) closePane();
+  if ((e.key === "j" || e.key === "k") && NAV.level === "account" && CASES && CASES.length && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+    const i = CASES.findIndex(c => c.CaseNumber === OPEN_CASE);
+    const n = e.key === "j" ? Math.min(CASES.length - 1, i + 1) : Math.max(0, i - 1);
+    loadCase(CASES[n].CaseNumber);
+    const el = document.querySelector(`.crow[data-case="${CSS.escape(CASES[n].CaseNumber)}"]`); if (el) el.scrollIntoView({block: "nearest"});
+  }
+});
+
 // ---------- boot
 (async () => {
   const qp = new URLSearchParams(location.search).get("case");
-  $("#ref").value = qp || store.get("ref", DEFAULT_REF);
   try{ await refreshStatus(); }catch(e){
     $("#app").innerHTML = `<div class="banner bad">The local server isn't answering (${esc(e.message)}). Start it with <code>python3 server.py</code>.</div>`; return;
   }
-  if (!STATUS.configured) openSettings();
-  else if ($("#ref").value.trim()) loadCase();
+  if (!STATUS.configured){ openSettings(); $("#nav").innerHTML = `<div class="card empty">Connect Salesforce in Settings to see the overview.</div>`; return; }
+  loadOverview();
+  if (qp) loadCase(qp);
 })();
 </script>
 </body>

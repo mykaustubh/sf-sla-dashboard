@@ -417,6 +417,127 @@ def fetch_case(ref):
     return data
 
 
+# ---------------------------------------------------------------- overview / accounts / case lists
+_overview_cache = {"at": 0, "data": None}
+
+
+def arr_field():
+    """The Account field that holds ARR: SF_ARR_FIELD, else the first currency/number field labelled ARR."""
+    if _state["acc_describe"] is None:
+        d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Account/describe")
+        _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]} for f in d.get("fields", [])]
+    want = os.environ.get("SF_ARR_FIELD")
+    fields = _state["acc_describe"]
+    if want:
+        f = next((f for f in fields if f["name"].lower() == want.lower()), None)
+        return f
+    nums = [f for f in fields if f["type"] in ("currency", "double", "int", "long")]
+    for pat in (r"^ARR$", r"\bARR\b", r"annual recurring revenue"):
+        f = next((f for f in nums if re.search(pat, f["label"], re.I)), None)
+        if f:
+            return f
+    return None
+
+
+def account_arr(ids, field, warnings):
+    out = {}
+    if not field:
+        return out
+    ids = [i for i in ids if i]
+    for k in range(0, len(ids), 200):
+        chunk = ",".join("'" + re.sub(r"[^A-Za-z0-9]", "", i) + "'" for i in ids[k:k + 200])
+        rows = soql_first_working([f"SELECT Id, {field['name']} FROM Account WHERE Id IN ({chunk})"], warnings, "Account ARR")
+        for r in rows:
+            out[r["Id"]] = r.get(field["name"])
+    return out
+
+
+def overview(refresh=False):
+    if not refresh and _overview_cache["data"] and time.time() - _overview_cache["at"] < 180:
+        return _overview_cache["data"]
+    warnings = []
+    rows = soql("SELECT Id, AccountId, Account.Name, Status FROM Case WHERE IsClosed = false")
+    acc = {}
+    for r in rows:
+        aid = r.get("AccountId") or "none"
+        a = acc.setdefault(aid, {"id": aid, "name": (r.get("Account") or {}).get("Name") or "(No account)", "total": 0, "byStatus": {}})
+        a["total"] += 1
+        st = r.get("Status") or "(blank)"
+        a["byStatus"][st] = a["byStatus"].get(st, 0) + 1
+    try:
+        field = arr_field()
+    except SFError as e:
+        field = None
+        warnings.append(f"Account fields: {e}")
+    if not field:
+        warnings.append("No ARR field found on Account. Set SF_ARR_FIELD to its API name.")
+    arr = account_arr([k for k in acc if k != "none"], field, warnings)
+    for k, a in acc.items():
+        v = arr.get(k)
+        a["arr"] = float(v) if isinstance(v, (int, float)) else None
+    totals = {}
+    for a in acc.values():
+        for st, n in a["byStatus"].items():
+            totals[st] = totals.get(st, 0) + n
+    data = {
+        "accounts": sorted(acc.values(), key=lambda a: (-(a["arr"] or -1), -a["total"])),
+        "statuses": [s for s, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
+        "openCases": len(rows),
+        "arrField": field,
+        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "warnings": warnings,
+    }
+    _overview_cache.update(at=time.time(), data=data)
+    return data
+
+
+def soql_text(v):
+    return v.replace("\\", "\\\\").replace("'", "\\'")
+
+
+def account_search(q):
+    q = (q or "").strip()
+    if len(q) < 2:
+        raise SFError("Type at least 2 letters of the account name.", 400)
+    warnings = []
+    like = soql_text(q).replace("%", "\\%").replace("_", "\\_")
+    try:
+        field = arr_field()
+    except SFError:
+        field = None
+    extra = f", {field['name']}" if field else ""
+    rows = soql(f"SELECT Id, Name{extra} FROM Account WHERE Name LIKE '%{like}%' ORDER BY Name LIMIT 25")
+    ids = [r["Id"] for r in rows]
+    counts = {}
+    if ids:
+        inlist = ",".join("'" + i + "'" for i in ids)
+        for r in soql(f"SELECT AccountId, Status FROM Case WHERE IsClosed = false AND AccountId IN ({inlist})"):
+            c = counts.setdefault(r["AccountId"], {"total": 0, "byStatus": {}})
+            c["total"] += 1
+            c["byStatus"][r["Status"]] = c["byStatus"].get(r["Status"], 0) + 1
+    out = []
+    for r in rows:
+        v = r.get(field["name"]) if field else None
+        c = counts.get(r["Id"], {"total": 0, "byStatus": {}})
+        out.append({"id": r["Id"], "name": r["Name"], "arr": float(v) if isinstance(v, (int, float)) else None, **c})
+    return {"accounts": out, "warnings": warnings}
+
+
+def case_list(account, status=None, scope="open"):
+    aid = re.sub(r"[^A-Za-z0-9]", "", account or "")
+    where = ["AccountId = null" if aid in ("", "none") else f"AccountId = '{aid}'"]
+    if scope != "all":
+        where.append("IsClosed = false")
+    if status:
+        where.append(f"Status = '{soql_text(status)}'")
+    rows = soql_first_working([
+        "SELECT Id, CaseNumber, Subject, Status, Priority, CreatedDate, LastModifiedDate, IsClosed, ClosedDate, "
+        "Owner.Name, Contact.Name, Account.Name FROM Case WHERE " + " AND ".join(where) +
+        " ORDER BY IsClosed ASC, CreatedDate DESC LIMIT 300",
+    ], [], "Cases")
+    return {"cases": strip_attrs(rows)}
+
+
 # ---------------------------------------------------------------- text helpers
 def html_to_text(html):
     t = re.sub(r"(?is)<(script|style).*?</\1>", "", html)
@@ -636,6 +757,27 @@ class Handler(BaseHTTPRequestHandler):
                 "aiSource": "demo data" if DEMO else load_ai_key()[1],
                 "aiModel": AI_MODEL,
             })
+        if u.path in (BASE + "/api/overview", BASE + "/api/account-search", BASE + "/api/cases"):
+            q = urllib.parse.parse_qs(u.query)
+            g = lambda k: q.get(k, [""])[0]
+            try:
+                if DEMO:
+                    demo = demo_overview()
+                    if u.path.endswith("/overview"):
+                        return self._send(200, demo["overview"])
+                    if u.path.endswith("/account-search"):
+                        t = g("q").lower()
+                        return self._send(200, {"accounts": [a for a in demo["overview"]["accounts"] if t in a["name"].lower()][:25], "warnings": []})
+                    cs = [c for c in demo["cases"] if c["_acc"] == g("account") and (g("scope") == "all" or not c["IsClosed"])
+                          and (not g("status") or c["Status"] == g("status"))]
+                    return self._send(200, {"cases": cs})
+                if u.path.endswith("/overview"):
+                    return self._send(200, overview(bool(g("refresh"))))
+                if u.path.endswith("/account-search"):
+                    return self._send(200, account_search(g("q")))
+                return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open"))
+            except SFError as e:
+                return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
         if u.path == BASE + "/api/file":
             q = urllib.parse.parse_qs(u.query)
             fid = re.sub(r"[^A-Za-z0-9]", "", q.get("id", [""])[0])
@@ -669,6 +811,12 @@ class Handler(BaseHTTPRequestHandler):
                     data = json.loads((HERE / "demo_case.json").read_text())
                     data["demo"] = True
                     data["ai"] = None
+                    hit = next((c for c in demo_overview()["cases"] if c["CaseNumber"] == re.sub(r"\D", "", ref).zfill(8)), None)
+                    if hit:  # make the sample case look like the one clicked in the list
+                        data["case"].update(CaseNumber=hit["CaseNumber"], Subject=hit["Subject"], Status=hit["Status"], Priority=hit["Priority"],
+                                            AccountId=hit["_acc"], IsClosed=hit["IsClosed"])
+                        data["related"]["Account"]["Name"] = hit["Account"]["Name"]
+                        data["account"]["Name"] = hit["Account"]["Name"]
                     return self._send(200, data)
                 return self._send(200, fetch_case(ref))
             except SFError as e:
@@ -747,6 +895,59 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
 
         self._send(404, {"error": "Not found"})
+
+
+_demo_cache = {}
+
+
+def demo_overview():
+    """Made-up accounts and cases for --demo (fictional names)."""
+    if _demo_cache:
+        return _demo_cache
+    import random
+    rnd = random.Random(7)
+    names = ["Northwind Labs", "Contoso Retail", "Fabrikam Health", "Globex Systems", "Initech", "Umbrella Mobile", "Stark Apps",
+             "Wayne Fintech", "Acme Logistics", "Hooli Media", "Vandelay Imports", "Soylent Foods", "Tyrell Robotics", "Cyberdyne QA",
+             "Pied Piper", "Aperture Science", "Wonka Games", "Oscorp Devices", "Gringotts Pay", "Monarch Travel", "Blue Sun Retail",
+             "Massive Dynamic", "Dunder Paper", "Prestige Worldwide", "Sterling Cooper", "Bluth Homes", "Krusty Kitchens", "Ollivander Tools"]
+    statuses = ["Open", "In-Progress", "Escalated", "Awaiting For Customer", "On Hold", "Customer Call Scheduled"]
+    weights = [3, 4, 3, 5, 1, 1]
+    subjects = ["Queue timeout on iPhone 14 Pro", "Session fails at step 13", "Unable to upload PDF in app", "Wrong snapshot in test run",
+                "Variable value not resolved", "Appium session not created", "Video recording missing", "Device stuck on install",
+                "Network throttling not applied", "IdleTimeout after 90s", "Biometric auth not working", "Geolocation not set"]
+    owners = ["Priya Nair", "Jordan Patel", "Sam Lee", "Taylor Brooks"]
+    accounts, cases, n = [], [], 12000
+    for i, nm in enumerate(names):
+        arr = rnd.choice([None] + [rnd.randint(250, 900) * 1000] * 3 + [rnd.randint(100, 199) * 1000] * 3 +
+                         [rnd.randint(50, 99) * 1000] * 3 + [rnd.randint(3, 49) * 1000] * 4)
+        aid = f"001DEMO{i:011d}"
+        k = rnd.randint(1, 14)
+        by = {}
+        for j in range(k + rnd.randint(1, 5)):
+            closed = j >= k
+            st = "Closed" if closed else rnd.choices(statuses, weights)[0]
+            if not closed:
+                by[st] = by.get(st, 0) + 1
+            n += 1
+            day = rnd.randint(1, 40)
+            cases.append({"Id": f"500DEMO{n:011d}", "CaseNumber": f"00{200000 + n}", "Subject": f"{nm.split()[0]} || {rnd.choice(subjects)}",
+                          "Status": st, "Priority": rnd.choice(["High", "Medium", "Medium", "Low"]), "IsClosed": closed,
+                          "CreatedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(time.time() - day * 86400 - rnd.randint(0, 86400))),
+                          "LastModifiedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(time.time() - rnd.randint(0, day) * 86400)),
+                          "Owner": {"Name": rnd.choice(owners)}, "Contact": {"Name": "Alex Morgan"}, "Account": {"Name": nm}, "_acc": aid})
+        accounts.append({"id": aid, "name": nm, "arr": float(arr) if arr else None, "total": sum(by.values()), "byStatus": by})
+    totals = {}
+    for a in accounts:
+        for st, c in a["byStatus"].items():
+            totals[st] = totals.get(st, 0) + c
+    _demo_cache.update(cases=sorted(cases, key=lambda c: (c["IsClosed"], c["CreatedDate"]), reverse=False), overview={
+        "accounts": sorted(accounts, key=lambda a: (-(a["arr"] or -1), -a["total"])),
+        "statuses": [s for s, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
+        "openCases": sum(a["total"] for a in accounts),
+        "arrField": {"name": "ARR__c", "label": "ARR", "type": "currency"},
+        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "warnings": []})
+    _demo_cache["cases"].sort(key=lambda c: (c["IsClosed"], [-ord(ch) for ch in c["CreatedDate"]]))
+    return _demo_cache
 
 
 def main():
