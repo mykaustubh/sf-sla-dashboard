@@ -1,0 +1,824 @@
+{
+ "case": {
+  "Id": "500DEMO0000000AAA",
+  "CaseNumber": "00012345",
+  "Subject": "Intermittent Queue Timeout Issues on iPhone 12 Pro and iPhone 14 Pro Max (iOS 16)",
+  "Status": "In-Progress",
+  "Priority": "Medium",
+  "Origin": "Email",
+  "Type": "Product Query",
+  "IsClosed": false,
+  "ClosedDate": null,
+  "CreatedDate": "2026-11-05T12:30:00.000+0000",
+  "SlaStartDate": "2026-11-05T12:30:00.000+0000",
+  "Jira_Issue_Key__c": "TE-10001",
+  "Account_ARR__c": 156000,
+  "TAM__c": "Jordan Patel",
+  "Due_Date__c": "2026-12-01T00:00:00.000+0000",
+  "Product__c": "Real Device",
+  "Issue_Category__c": "Automation",
+  "AccountId": "001DEMO0000000AAA",
+  "Reason": null,
+  "Issue_Sub_Category__c": "Queuing / Cancellation / Idle Timeout / LambdaError - ADB / WDA"
+ },
+ "related": {
+  "Owner": {
+   "Name": "Priya Nair",
+   "Email": "priya.nair@lambdatest.com"
+  },
+  "Account": {
+   "Name": "Northwind Labs",
+   "Owner": {
+    "Name": "Taylor Brooks"
+   }
+  },
+  "Contact": {
+   "Name": "Alex Morgan",
+   "Email": "alex.morgan@northwind.example"
+  },
+  "Entitlement": {
+   "Name": "Standard Support",
+   "SlaProcess": {
+    "Name": "Standard SLA policy"
+   }
+  },
+  "BusinessHours": {
+   "Name": "Business hours (IST)"
+  }
+ },
+ "fields": [
+  {
+   "name": "CaseNumber",
+   "label": "Case Number",
+   "type": "string",
+   "custom": false
+  },
+  {
+   "name": "Subject",
+   "label": "Subject",
+   "type": "string",
+   "custom": false
+  },
+  {
+   "name": "Status",
+   "label": "Status",
+   "type": "picklist",
+   "custom": false
+  },
+  {
+   "name": "Priority",
+   "label": "Priority",
+   "type": "picklist",
+   "custom": false
+  },
+  {
+   "name": "Origin",
+   "label": "Case Origin",
+   "type": "picklist",
+   "custom": false
+  },
+  {
+   "name": "Type",
+   "label": "Type",
+   "type": "picklist",
+   "custom": false
+  },
+  {
+   "name": "Jira_Issue_Key__c",
+   "label": "Jira Issue Key",
+   "type": "string",
+   "custom": true
+  },
+  {
+   "name": "Account_ARR__c",
+   "label": "Account ARR",
+   "type": "currency",
+   "custom": true
+  },
+  {
+   "name": "TAM__c",
+   "label": "TAM",
+   "type": "string",
+   "custom": true
+  },
+  {
+   "name": "Due_Date__c",
+   "label": "Due Date",
+   "type": "datetime",
+   "custom": true
+  },
+  {
+   "name": "Product__c",
+   "label": "Product",
+   "type": "picklist",
+   "custom": true
+  },
+  {
+   "name": "Issue_Category__c",
+   "label": "Issue Category",
+   "type": "picklist",
+   "custom": true
+  },
+  {
+   "name": "Issue_Sub_Category__c",
+   "label": "Issue Sub-Category",
+   "type": "picklist",
+   "custom": true
+  }
+ ],
+ "milestones": [
+  {
+   "Id": "5HEdemoFir",
+   "MilestoneType": {
+    "Name": "First Response - Medium"
+   },
+   "StartDate": "2026-11-05T12:30:00.000+0000",
+   "TargetDate": "2026-11-06T10:30:00.000+0000",
+   "CompletionDate": "2026-11-05T12:40:00.000+0000",
+   "IsCompleted": true,
+   "IsViolated": false,
+   "TargetResponseInMins": 600,
+   "TargetResponseInHrs": 10.0,
+   "TargetResponseInDays": null,
+   "ElapsedTimeInMins": 9,
+   "ActualElapsedTimeInMins": 9,
+   "StoppedTimeInMins": 0,
+   "TimeRemainingInMins": "0:00",
+   "TimeSinceTargetInMins": null,
+   "BusinessHoursId": "01mdemo"
+  },
+  {
+   "Id": "5HEdemoWor",
+   "MilestoneType": {
+    "Name": "Workaround - Medium"
+   },
+   "StartDate": "2026-11-05T12:30:00.000+0000",
+   "TargetDate": "2026-11-11T06:30:00.000+0000",
+   "CompletionDate": null,
+   "IsCompleted": false,
+   "IsViolated": true,
+   "TargetResponseInMins": 1800,
+   "TargetResponseInHrs": 30.0,
+   "TargetResponseInDays": null,
+   "ElapsedTimeInMins": 2950,
+   "ActualElapsedTimeInMins": 2950,
+   "StoppedTimeInMins": 0,
+   "TimeRemainingInMins": "0:00",
+   "TimeSinceTargetInMins": null,
+   "BusinessHoursId": "01mdemo"
+  },
+  {
+   "Id": "5HEdemoRes",
+   "MilestoneType": {
+    "Name": "Resolution - Medium"
+   },
+   "StartDate": "2026-11-05T12:30:00.000+0000",
+   "TargetDate": "2026-11-19T07:30:00.000+0000",
+   "CompletionDate": null,
+   "IsCompleted": false,
+   "IsViolated": true,
+   "TargetResponseInMins": 5760,
+   "TargetResponseInHrs": 96.0,
+   "TargetResponseInDays": null,
+   "ElapsedTimeInMins": 6120,
+   "ActualElapsedTimeInMins": 6120,
+   "StoppedTimeInMins": 0,
+   "TimeRemainingInMins": "0:00",
+   "TimeSinceTargetInMins": null,
+   "BusinessHoursId": "01mdemo"
+  }
+ ],
+ "history": [
+  {
+   "Id": "017demo000",
+   "Field": "created",
+   "DataType": "Text",
+   "OldValue": null,
+   "NewValue": null,
+   "CreatedDate": "2026-11-05T12:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "System"
+   }
+  },
+  {
+   "Id": "017demo016",
+   "Field": "Owner",
+   "DataType": "Text",
+   "OldValue": "Support Queue",
+   "NewValue": "Priya Nair",
+   "CreatedDate": "2026-11-05T12:35:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo001",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Open",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-05T12:40:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo002",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "In-Progress",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-07T06:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo019",
+   "Field": "Due_Date__c",
+   "DataType": "DateTime",
+   "OldValue": null,
+   "NewValue": "2026-11-10T05:30:00.000+0000",
+   "CreatedDate": "2026-11-07T06:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo003",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-08T09:50:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo004",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "In-Progress",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-08T14:10:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo020",
+   "Field": "Due_Date__c",
+   "DataType": "DateTime",
+   "OldValue": "2026-11-10T05:30:00.000+0000",
+   "NewValue": "2026-11-14T05:30:00.000+0000",
+   "CreatedDate": "2026-11-10T07:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo005",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-10T07:35:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo006",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "In-Progress",
+   "NewValue": "Escalated",
+   "CreatedDate": "2026-11-11T06:00:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo017",
+   "Field": "Owner",
+   "DataType": "Text",
+   "OldValue": "Priya Nair",
+   "NewValue": "L2 Real Device Queue",
+   "CreatedDate": "2026-11-11T06:00:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo018",
+   "Field": "Owner",
+   "DataType": "Text",
+   "OldValue": "L2 Real Device Queue",
+   "NewValue": "Priya Nair",
+   "CreatedDate": "2026-11-12T10:00:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo007",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Escalated",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-12T10:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo008",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "Customer Call Scheduled",
+   "CreatedDate": "2026-11-14T04:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Jordan Patel"
+   }
+  },
+  {
+   "Id": "017demo021",
+   "Field": "Due_Date__c",
+   "DataType": "DateTime",
+   "OldValue": "2026-11-14T05:30:00.000+0000",
+   "NewValue": "2026-11-21T05:30:00.000+0000",
+   "CreatedDate": "2026-11-14T04:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo009",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Customer Call Scheduled",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-16T12:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo010",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "Closed",
+   "CreatedDate": "2026-11-16T20:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo011",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Closed",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-17T11:40:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo012",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "In-Progress",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-17T12:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo022",
+   "Field": "Due_Date__c",
+   "DataType": "DateTime",
+   "OldValue": "2026-11-21T05:30:00.000+0000",
+   "NewValue": "2026-11-28T05:30:00.000+0000",
+   "CreatedDate": "2026-11-21T06:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo013",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-23T13:47:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo014",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "In-Progress",
+   "NewValue": "Awaiting For Customer",
+   "CreatedDate": "2026-11-23T18:07:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  },
+  {
+   "Id": "017demo015",
+   "Field": "Status",
+   "DataType": "Text",
+   "OldValue": "Awaiting For Customer",
+   "NewValue": "In-Progress",
+   "CreatedDate": "2026-11-23T21:28:00.000+0000",
+   "CreatedBy": {
+    "Name": "Automated Process"
+   }
+  },
+  {
+   "Id": "017demo023",
+   "Field": "Due_Date__c",
+   "DataType": "DateTime",
+   "OldValue": "2026-11-28T05:30:00.000+0000",
+   "NewValue": "2026-12-01T00:00:00.000+0000",
+   "CreatedDate": "2026-11-23T21:30:00.000+0000",
+   "CreatedBy": {
+    "Name": "Priya Nair"
+   }
+  }
+ ],
+ "emails": [
+  {
+   "Id": "02sdemo000",
+   "Incoming": true,
+   "MessageDate": "2026-11-05T12:30:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi team, Since last week our Appium runs on iPhone 14 Pro Max and iPhone 12 Pro (iOS 16) keep sitting in the queue and then time out. Some of them later fail with IdleTimeout, and the baseline screenshots look unstable when the iOS version is picked with a regex. This is blocking",
+   "Body": "Hi team,\n\nSince last week our Appium runs on iPhone 14 Pro Max and iPhone 12 Pro (iOS 16) keep sitting in the queue and then time out. Some of them later fail with IdleTimeout, and the baseline screenshots look unstable when the iOS version is picked with a regex.\n\nThis is blocking our nightly regression. Can you check?\n\nThanks,\nAlex",
+   "Clean": "Hi team,\n\nSince last week our Appium runs on iPhone 14 Pro Max and iPhone 12 Pro (iOS 16) keep sitting in the queue and then time out. Some of them later fail with IdleTimeout, and the baseline screenshots look unstable when the iOS version is picked with a regex.\n\nThis is blocking our nightly regression. Can you check?\n\nThanks,\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo001",
+   "Incoming": false,
+   "MessageDate": "2026-11-05T12:39:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Thanks for reaching out. We are looking into the queued sessions and will get back to you with findings shortly. Regards, Priya",
+   "Body": "Hi Alex,\n\nThanks for reaching out. We are looking into the queued sessions and will get back to you with findings shortly.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nThanks for reaching out. We are looking into the queued sessions and will get back to you with findings shortly.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo002",
+   "Incoming": false,
+   "MessageDate": "2026-11-07T06:28:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Sharing initial findings: during your run window only a few iPhone 14 Pro Max devices on iOS 16.6 were free in the public cloud, so new sessions waited in the queue. Regards, Priya",
+   "Body": "Hi Alex,\n\nSharing initial findings: during your run window only a few iPhone 14 Pro Max devices on iOS 16.6 were free in the public cloud, so new sessions waited in the queue.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nSharing initial findings: during your run window only a few iPhone 14 Pro Max devices on iOS 16.6 were free in the public cloud, so new sessions waited in the queue.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo003",
+   "Incoming": true,
+   "MessageDate": "2026-11-08T09:50:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi Priya, We are still seeing IdleTimeout failures on our baseline runs, even after reducing parallel sessions. This is getting frustrating as our releases depend on it. Alex",
+   "Body": "Hi Priya,\n\nWe are still seeing IdleTimeout failures on our baseline runs, even after reducing parallel sessions. This is getting frustrating as our releases depend on it.\n\nAlex",
+   "Clean": "Hi Priya,\n\nWe are still seeing IdleTimeout failures on our baseline runs, even after reducing parallel sessions. This is getting frustrating as our releases depend on it.\n\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo004",
+   "Incoming": false,
+   "MessageDate": "2026-11-08T14:08:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Could you share the latest test IDs where you saw IdleTimeout? We will check the session logs. Regards, Priya",
+   "Body": "Hi Alex,\n\nCould you share the latest test IDs where you saw IdleTimeout? We will check the session logs.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nCould you share the latest test IDs where you saw IdleTimeout? We will check the session logs.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo005",
+   "Incoming": true,
+   "MessageDate": "2026-11-10T07:35:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi Priya, Here are the test IDs from today's runs: DA-IOS-7731402, DA-IOS-7731455, DA-IOS-7731490. Alex",
+   "Body": "Hi Priya,\n\nHere are the test IDs from today's runs: DA-IOS-7731402, DA-IOS-7731455, DA-IOS-7731490.\n\nAlex",
+   "Clean": "Hi Priya,\n\nHere are the test IDs from today's runs: DA-IOS-7731402, DA-IOS-7731455, DA-IOS-7731490.\n\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": true
+  },
+  {
+   "Id": "02sdemo006",
+   "Incoming": false,
+   "MessageDate": "2026-11-12T10:28:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Update from engineering: the queued sessions match the device availability we shared earlier. We are also reviewing the IdleTimeout cases. Regards, Priya",
+   "Body": "Hi Alex,\n\nUpdate from engineering: the queued sessions match the device availability we shared earlier. We are also reviewing the IdleTimeout cases.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nUpdate from engineering: the queued sessions match the device availability we shared earlier. We are also reviewing the IdleTimeout cases.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo007",
+   "Incoming": false,
+   "MessageDate": "2026-11-16T12:25:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Thanks for your time on the call. Summary: we will review the IdleTimeout logs and share guidance on device selection. Regards, Priya",
+   "Body": "Hi Alex,\n\nThanks for your time on the call. Summary: we will review the IdleTimeout logs and share guidance on device selection.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nThanks for your time on the call. Summary: we will review the IdleTimeout logs and share guidance on device selection.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo008",
+   "Incoming": true,
+   "MessageDate": "2026-11-17T11:40:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi Priya, Re-opening with one more question: is selecting the iOS version via regex supported for baseline screenshots, or should we pin an exact version? Alex",
+   "Body": "Hi Priya,\n\nRe-opening with one more question: is selecting the iOS version via regex supported for baseline screenshots, or should we pin an exact version?\n\nAlex",
+   "Clean": "Hi Priya,\n\nRe-opening with one more question: is selecting the iOS version via regex supported for baseline screenshots, or should we pin an exact version?\n\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo009",
+   "Incoming": false,
+   "MessageDate": "2026-11-17T12:28:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Pinning an exact iOS version is recommended for baseline screenshots, because a regex can pick a different minor version between runs. Regards, Priya",
+   "Body": "Hi Alex,\n\nPinning an exact iOS version is recommended for baseline screenshots, because a regex can pick a different minor version between runs.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nPinning an exact iOS version is recommended for baseline screenshots, because a regex can pick a different minor version between runs.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo010",
+   "Incoming": false,
+   "MessageDate": "2026-11-18T15:23:00.000+0000",
+   "FromName": "Jordan Patel",
+   "FromAddress": "jordan.patel@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hello Alex, Thank you for your email. I wanted to share a little more context on the device tiering list and how it differs from the complete device inventory available to your account. Best, Jordan",
+   "Body": "Hello Alex,\n\nThank you for your email. I wanted to share a little more context on the device tiering list and how it differs from the complete device inventory available to your account.\n\nBest,\nJordan",
+   "Clean": "Hello Alex,\n\nThank you for your email. I wanted to share a little more context on the device tiering list and how it differs from the complete device inventory available to your account.\n\nBest,\nJordan",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo011",
+   "Incoming": false,
+   "MessageDate": "2026-11-23T11:40:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Good Day! Just a gentle follow up on this, please let us know if you need any assistance from our side. Regards, Priya",
+   "Body": "Hi Alex, Good Day!\n\nJust a gentle follow up on this, please let us know if you need any assistance from our side.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex, Good Day!\n\nJust a gentle follow up on this, please let us know if you need any assistance from our side.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo012",
+   "Incoming": true,
+   "MessageDate": "2026-11-23T13:47:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi Priya, I used the Fetch Devices Available for Testing API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex. Alex",
+   "Body": "Hi Priya,\n\nI used the Fetch Devices Available for Testing API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex.\n\nAlex\n\nOn Thu, Nov 23, 2026 at 5:10 PM Priya Nair <support@lambdatest.com> wrote:\n> Just a gentle follow up on this",
+   "Clean": "Hi Priya,\n\nI used the Fetch Devices Available for Testing API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex.\n\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo013",
+   "Incoming": false,
+   "MessageDate": "2026-11-23T14:29:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Thanks for sharing the details, let us check this. Regards, Priya",
+   "Body": "Hi Alex,\n\nThanks for sharing the details, let us check this.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex,\n\nThanks for sharing the details, let us check this.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  },
+  {
+   "Id": "02sdemo014",
+   "Incoming": false,
+   "MessageDate": "2026-11-23T18:07:00.000+0000",
+   "FromName": "Priya Nair",
+   "FromAddress": "priya.nair@lambdatest.com",
+   "ToAddress": "alex.morgan@northwind.example",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "3",
+   "Snippet": "Hi Alex, Good Day! We have reviewed the Test IDs and execution logs for the reported runs. 1. Retry behaviour on IdleTimeout: we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout. 2. The IdleTimeouts came from the test script: sessions were ",
+   "Body": "Hi Alex, Good Day!\n\nWe have reviewed the Test IDs and execution logs for the reported runs.\n\n1. Retry behaviour on IdleTimeout: we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout.\n2. The IdleTimeouts came from the test script: sessions were never closed with driver.quit().\n3. For baseline screenshots, pin an exact iOS version.\n\nRegards,\nPriya",
+   "Clean": "Hi Alex, Good Day!\n\nWe have reviewed the Test IDs and execution logs for the reported runs.\n\n1. Retry behaviour on IdleTimeout: we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout.\n2. The IdleTimeouts came from the test script: sessions were never closed with driver.quit().\n3. For baseline screenshots, pin an exact iOS version.\n\nRegards,\nPriya",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": true
+  },
+  {
+   "Id": "02sdemo015",
+   "Incoming": true,
+   "MessageDate": "2026-11-23T21:28:00.000+0000",
+   "FromName": "Alex Morgan",
+   "FromAddress": "alex.morgan@northwind.example",
+   "ToAddress": "support@lambdatest.com",
+   "Subject": "Intermittent Queue Timeout Issues",
+   "Status": "1",
+   "Snippet": "Hi Priya, Thank you for the detailed response. I will follow your recommendations to help stabilize our tests. We can consider this support session closed. If I have any further questions, I will reach out in a new email. Alex",
+   "Body": "Hi Priya,\n\nThank you for the detailed response. I will follow your recommendations to help stabilize our tests. We can consider this support session closed. If I have any further questions, I will reach out in a new email.\n\nAlex",
+   "Clean": "Hi Priya,\n\nThank you for the detailed response. I will follow your recommendations to help stabilize our tests. We can consider this support session closed. If I have any further questions, I will reach out in a new email.\n\nAlex",
+   "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
+   "HasAttachment": false
+  }
+ ],
+ "instanceUrl": "https://example.my.salesforce.com",
+ "lightningUrl": "#",
+ "fetchedAt": "2026-11-24T11:36:00Z",
+ "asOf": "2026-11-24T11:36:00.000+0000",
+ "warnings": [],
+ "demo": true,
+ "account": {
+  "Id": "001DEMO0000000AAA",
+  "Name": "Northwind Labs",
+  "Tenant_Name__c": "NORTHWIND LABS (100001)",
+  "ARR__c": 156000
+ },
+ "accountFields": [
+  {
+   "name": "Tenant_Name__c",
+   "label": "Tenant",
+   "type": "string",
+   "custom": true
+  },
+  {
+   "name": "ARR__c",
+   "label": "ARR",
+   "type": "currency",
+   "custom": true
+  }
+ ],
+ "users": [
+  {
+   "Name": "Jordan Patel",
+   "Email": "jordan.patel@lambdatest.com",
+   "Title": "Customer Success Architect"
+  },
+  {
+   "Name": "Priya Nair",
+   "Email": "priya.nair@lambdatest.com",
+   "Title": "Support Engineer"
+  }
+ ],
+ "attachments": [
+  {
+   "ContentDocumentId": "069DEMO1",
+   "LinkedEntityId": "02sdemo005",
+   "ContentDocument": {
+    "Title": "test-ids-nov10",
+    "FileExtension": "csv",
+    "ContentSize": 4210,
+    "CreatedDate": "2026-11-10T07:35:00.000+0000"
+   }
+  },
+  {
+   "ContentDocumentId": "069DEMO2",
+   "LinkedEntityId": "02sdemo014",
+   "ContentDocument": {
+    "Title": "session-logs-summary",
+    "FileExtension": "pdf",
+    "ContentSize": 182340,
+    "CreatedDate": "2026-11-23T18:07:00.000+0000"
+   }
+  },
+  {
+   "ContentDocumentId": "069DEMO3",
+   "LinkedEntityId": "500DEMO0000000AAA",
+   "ContentDocument": {
+    "Title": "baseline-screenshot-diff",
+    "FileExtension": "png",
+    "ContentSize": 912004,
+    "CreatedDate": "2026-11-08T09:50:00.000+0000"
+   }
+  },
+  {
+   "ContentDocumentId": "069DEMO4",
+   "LinkedEntityId": "500DEMO0000000AAA",
+   "ContentDocument": {
+    "Title": "device-tiering-list",
+    "FileExtension": "xlsx",
+    "ContentSize": 30512,
+    "CreatedDate": "2026-11-18T15:23:00.000+0000"
+   }
+  }
+ ],
+ "aiDemo": {
+  "problem": "Queue timeouts on iPhone 14 Pro Max and iPhone 12 Pro (iOS 16), then IdleTimeout failures and unstable baseline screenshots when the iOS version is picked by regex.",
+  "rootCause": "Few iPhone 14 Pro Max devices on iOS 16.6 were free during the runs, so sessions queued. The IdleTimeouts came from the test script: sessions were never closed with driver.quit().",
+  "whereItStands": "Priya shared session-level findings on 23 Nov. On 24 Nov Alex said he will follow the recommendations and the support session can be closed.",
+  "nextStep": "Send a short closing note and close the case.",
+  "sentiment": {
+   "color": "green",
+   "label": "Satisfied, cooperative",
+   "reasons": [
+    "Latest customer email thanks the team and agrees to close",
+    "Earlier frustration on 8 Nov eased once findings were shared"
+   ]
+  },
+  "closeSignal": true,
+  "closeSignalText": "Alex said on 24 Nov that the support session can be closed.",
+  "messages": [
+   {
+    "id": "02sdemo000",
+    "color": "green"
+   },
+   {
+    "id": "02sdemo003",
+    "color": "yellow"
+   },
+   {
+    "id": "02sdemo005",
+    "color": "green"
+   },
+   {
+    "id": "02sdemo008",
+    "color": "green"
+   },
+   {
+    "id": "02sdemo012",
+    "color": "green"
+   },
+   {
+    "id": "02sdemo015",
+    "color": "green"
+   }
+  ],
+  "model": "demo",
+  "generatedAt": "2026-11-24T11:36:00Z",
+  "customerEmails": 6
+ }
+}

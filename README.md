@@ -1,0 +1,120 @@
+# SF Case SLA Dashboard
+
+A local dashboard for one Salesforce case. It shows:
+
+- SLA milestones and who has the ball
+- a "who had the case" timeline
+- the email thread
+- Customer and Classification panels
+- a case brief with customer sentiment (Green, Yellow or Red)
+
+It runs on your own computer at **http://127.0.0.1:8767/sf-sla**. It only reads from Salesforce and never changes anything there.
+
+You need **Python 3.8 or newer**. There's nothing else to install.
+
+---
+
+## Run it
+
+### macOS
+
+```bash
+cd sf-sla-dashboard
+python3 server.py            # live data
+python3 server.py --demo     # sample data, no Salesforce needed
+```
+
+You can also double-click **`start.command`**. If the L3 dashboards sit next to this folder in `../l3-sla-dashboard`, double-click **`start-all.command`** to start all three together.
+If macOS blocks a `.command` file the first time, right-click it, choose **Open**, then **Open** again.
+If `python3` is missing, run `xcode-select --install`.
+
+### Linux
+
+```bash
+cd sf-sla-dashboard
+python3 server.py            # or: ./start.sh
+```
+
+### Windows
+
+```bat
+cd sf-sla-dashboard
+py server.py                 REM or: python server.py, or double-click start.bat
+```
+
+Install Python from python.org if `py` isn't found. The Keychain option is macOS-only. On Windows, enter the keys in the dashboard, or use a `.env` file or environment variables.
+
+### Options (all platforms)
+
+| Flag or variable | What it does |
+|---|---|
+| `--demo` | Uses sample data from `demo_case.json` (made-up names) |
+| `--port 8768` or `SF_SLA_PORT=8768` | Uses another port |
+| `SF_SLA_NO_BROWSER=1` | Doesn't open the browser on start |
+| `SF_API_VERSION=62.0` | Salesforce API version |
+| `ANTHROPIC_MODEL` | Claude model for the AI brief (default `claude-sonnet-5-5`) |
+
+Ports used next to the L3 dashboards: **8765** for L3 local, **8766** for L3 token and **8767** for SF SLA. All three can run at the same time.
+
+The server listens on `127.0.0.1` only. It has no login, so don't expose it on a network.
+
+---
+
+## Open a case
+
+Paste any of these into the box at the top and press **Load**:
+
+- **A case link**: Lightning, Console, Classic or a support-portal URL, for example `https://<org>.lightning.force.com/lightning/r/Case/500XXXXXXXXXXXXXXX/view`
+- **A Case Id**: 15 or 18 characters, starting with `500`
+- **A Case Number**: for example `00012345`, `12345` or `Case #00012345`
+
+The case number appears at the top of the case page and in the browser tab. You can also bookmark or share a case directly:
+`http://127.0.0.1:8767/sf-sla?case=00012345`
+
+---
+
+## Keys
+
+You need `SF_CLIENT_ID`, `SF_CLIENT_SECRET` and `SF_DOMAIN_URL`. Optionally, add `ANTHROPIC_API_KEY` for the AI brief.
+
+The server uses the first of these places that has all three Salesforce values. It never writes keys into this folder.
+
+1. **The dashboard**: Settings → paste → **Connect**. Keys are kept in memory until the server stops. On macOS you can also tick "save to the Keychain".
+2. **Environment variables**: on macOS or Linux, `export SF_CLIENT_ID=...`. On Windows, `set SF_CLIENT_ID=...`.
+3. **A `.env` file** next to `server.py`. Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored.
+4. **The macOS Keychain**, service `sf-case-dashboard`. Each command below prompts for its value:
+
+   ```bash
+   security add-generic-password -U -s sf-case-dashboard -a SF_DOMAIN_URL     -w
+   security add-generic-password -U -s sf-case-dashboard -a SF_CLIENT_ID      -w
+   security add-generic-password -U -s sf-case-dashboard -a SF_CLIENT_SECRET  -w
+   security add-generic-password -U -s sf-case-dashboard -a ANTHROPIC_API_KEY -w   # optional
+   ```
+
+`SF_DOMAIN_URL` is your My Domain address, for example `https://yourorg.my.salesforce.com`. If you paste a `lightning.force.com` address, it is converted for you.
+
+### Salesforce setup (one-time)
+
+- Create a Connected App or External Client App with **Client Credentials Flow** turned on, and set a **Run As** user.
+- The Run As user needs API access and read access to Case, Account, User, CaseMilestone, CaseHistory, EmailMessage and ContentDocumentLink.
+- Turn on Case **Field History** for Status and Owner so the timeline can be built. Without it, the timeline falls back to email direction.
+
+---
+
+## What's on the page
+
+- **SLA matrix**: milestones with Met or Violated, the business-hours target, time taken or time left, and the due date. Jira and Due Date rows appear when those fields exist on the case.
+- **Who had the case**: time with us, with the customer and closed (calendar time). It also shows an owner track, email markers and how often the case was reopened.
+- **Case brief**: Problem, Root cause, Where it stands, Next step, and sentiment with reasons.
+  - With no AI key, this is rule-based: keywords, SLA violations, reopens, waiting time and follow-ups. It doesn't fill in Root cause.
+  - With `ANTHROPIC_API_KEY`, click **Generate AI brief**. Only then are the case's emails sent to Anthropic's API. The result is reused until a new email arrives.
+- **Customer thread**: customer emails on the left and ours on the right, with titles, a sentiment dot, attachments and "Show full email". Older messages are folded. **All activity** and **Attachments** are tabs next to it.
+- **Customer** and **Classification** panels: ARR, Tenant, TAM, Product and Issue category are found by field label on the Case or Account.
+- **Settings**: which statuses count as "with customer" or "closed", and the Jira link base.
+
+## Troubleshooting
+
+- **"Port 8767 is busy"**: another program is using the port. Run with `--port 8768`. If it's an older copy of this dashboard, starting again just opens it.
+- **"Salesforce sign-in failed"**: check that Client Credentials Flow is on, the Run As user is set, and `SF_DOMAIN_URL` is the My Domain URL.
+- **"No case with number …"**: the Run As user can't see that case, or the number is wrong.
+- **A panel says "Could not read …"**: the Run As user lacks access to that object. The rest of the page still works.

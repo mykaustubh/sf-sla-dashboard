@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case SLA Dashboard</title>
+<style>
+.viz-root{
+  color-scheme: light;
+  --bg:#f3f3f3; --surface-1:#ffffff; --surface-2:#fafaf9; --border:#e5e5e5;
+  --text-primary:#181818; --text-secondary:#5c5c5c; --text-muted:#747474;
+  --brand:#0176d3; --brand-ink:#014486; --brand-soft:#eef4ff;
+  --us:#0176d3; --customer:#c9c9c9; --closed:#444444;
+  --mk-in:#f47230; --mk-out:#257de0;
+  --good-bg:#e3f6e3; --good-ink:#1f6a2b; --bad-bg:#fde7e7; --bad-ink:#b3261e;
+  --warn-bg:#fff4e0; --warn-ink:#8c4b02; --info-bg:#eef4ff; --info-ink:#014486;
+  --own-1:#257de0; --own-2:#f47230; --own-3:#00b894; --own-4:#f2a600;
+  --own-5:#ee7fac; --own-6:#008a17; --own-7:#6a4ce2; --own-8:#ec4647;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])) .viz-root{
+    color-scheme: dark;
+    --bg:#111111; --surface-1:#191919; --surface-2:#202020; --border:#333333;
+    --text-primary:#efefef; --text-secondary:#b4b4b4; --text-muted:#9c9c9c;
+    --brand:#338ced; --brand-ink:#8fc0ff; --brand-soft:#172636;
+    --us:#338ced; --customer:#5a5a5a; --closed:#b8b8b8;
+    --mk-in:#e76624; --mk-out:#338ced;
+    --good-bg:#16351c; --good-ink:#7ad28a; --bad-bg:#3d1716; --bad-ink:#ff8a80;
+    --warn-bg:#3a2a10; --warn-ink:#f2b866; --info-bg:#172636; --info-ink:#8fc0ff;
+    --own-1:#338ced; --own-2:#e76624; --own-3:#00a888; --own-4:#d28e05;
+    --own-5:#e24d8b; --own-6:#0aac23; --own-7:#9887ef; --own-8:#eb6263;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.viz-root{background:var(--bg);color:var(--text-primary);min-height:100%;padding-bottom:40px}
+a{color:var(--brand)}
+button{font:inherit;cursor:pointer}
+.top{display:flex;gap:12px;align-items:center;padding:10px 20px;background:var(--surface-1);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.top h1{font-size:16px;margin:0;white-space:nowrap}
+.top form{flex:1;display:flex;gap:8px;max-width:820px}
+.top input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface-1);color:var(--text-primary);font:inherit}
+.btn{border:1px solid var(--border);background:var(--surface-1);color:var(--brand);padding:6px 14px;border-radius:6px;font-weight:600}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+.conn{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.conn::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#9a9a9a;margin-right:6px;vertical-align:1px}
+.conn.ok::before{background:#2e844a}
+.wrap{max-width:1360px;margin:16px auto;padding:0 20px;display:grid;gap:14px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px}
+.pad{padding:16px 18px}
+.muted{color:var(--text-secondary)}
+.small{font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2)}
+.chip.good{background:var(--good-bg);color:var(--good-ink);border-color:transparent}
+.chip.bad{background:var(--bad-bg);color:var(--bad-ink);border-color:transparent}
+.chip.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:transparent}
+.chip.info{background:var(--info-bg);color:var(--info-ink);border-color:transparent}
+.case-no{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--text-secondary);margin-bottom:2px}
+.case-no b{font-size:20px;color:var(--text-primary);letter-spacing:.3px}
+.case-no .linkbtn{margin:0;font-size:12px}
+.head-title{font-size:22px;font-weight:700;margin:2px 0 4px;line-height:1.25}
+.banner{padding:10px 14px;border-radius:8px;font-size:13px}
+.banner.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.banner.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.banner.info{background:var(--info-bg);color:var(--info-ink)}
+.sl-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border)}
+.sl-head h2{font-size:15px;margin:0}
+.sl-body{display:grid;grid-template-columns:240px 1fr}
+.ball{padding:16px 18px;background:var(--warn-bg);border-right:1px solid var(--border)}
+.ball.customer{background:var(--surface-2)}
+.ball.closed{background:var(--surface-2)}
+.ball .big{font-size:22px;font-weight:700;color:var(--warn-ink);margin:2px 0 6px}
+.ball.customer .big,.ball.closed .big{color:var(--text-primary)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;color:var(--text-secondary);font-weight:600;background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+.sub{font-size:12px;color:var(--text-secondary)}
+.who{padding:14px 18px;border-top:1px solid var(--border)}
+.who-top{display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:6px;gap:10px}
+.who-top b{color:var(--text-primary)}
+.track-label{font-size:11px;color:var(--text-muted);margin:6px 0 3px}
+.track{position:relative;height:20px;background:var(--surface-2);border-radius:4px}
+.track.thin{height:10px}
+.track.marks{height:14px;background:none}
+.seg{position:absolute;top:0;bottom:0;border-right:2px solid var(--surface-1)}
+.seg.first{border-top-left-radius:4px;border-bottom-left-radius:4px}
+.seg.last{border-top-right-radius:4px;border-bottom-right-radius:4px;border-right:0}
+.seg:hover{filter:brightness(1.12)}
+.mk{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid var(--surface-1)}
+.mk.in{background:var(--mk-in)}
+.mk.out{background:var(--mk-out);top:3px;width:8px;height:8px;margin-left:-4px}
+.axis{position:relative;height:18px;margin-top:4px;font-size:11px;color:var(--text-muted)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.axis span::before{content:"";position:absolute;left:50%;top:-5px;height:4px;border-left:1px solid var(--border)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;margin-top:8px;color:var(--text-secondary)}
+.legend b{color:var(--text-primary)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sw.dot{border-radius:50%}
+#tip{position:fixed;pointer-events:none;z-index:50;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);box-shadow:0 6px 20px rgba(0,0,0,.15);border-radius:8px;padding:8px 10px;font-size:12px;max-width:320px;display:none}
+#tip b{display:block;margin-bottom:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--border);font-size:13px}
+.kv span:first-child{color:var(--text-secondary)}
+.filters{display:flex;gap:6px;padding:10px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center}
+.filters button{border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);border-radius:999px;padding:3px 12px;font-size:12px}
+.filters button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.dir{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+.dir.in{background:var(--warn-bg);color:var(--warn-ink)}
+.dir.out{background:var(--info-bg);color:var(--info-ink)}
+.dir.st{background:var(--surface-2);color:var(--text-secondary);border:1px solid var(--border)}
+dialog{border:1px solid var(--border);border-radius:12px;padding:0;max-width:560px;width:calc(100% - 32px);background:var(--surface-1);color:var(--text-primary)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog .dh{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700}
+dialog .db{padding:16px 18px;display:grid;gap:12px}
+dialog label{display:grid;gap:4px;font-size:12px;color:var(--text-secondary);font-weight:600}
+dialog input[type=text],dialog input[type=password],dialog textarea{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-weight:400;color:var(--text-primary);background:var(--surface-1)}
+dialog textarea{min-height:64px;resize:vertical}
+dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.check{display:flex !important;grid-template-columns:none;align-items:center;gap:8px;font-weight:400 !important;color:var(--text-primary) !important}
+.msg{font-size:12px;min-height:16px}
+.msg.err{color:var(--bad-ink)}
+.msg.ok{color:var(--good-ink)}
+.empty{padding:60px 20px;text-align:center;color:var(--text-secondary)}
+@media (max-width:860px){.sl-body{grid-template-columns:1fr}.ball{border-right:0;border-bottom:1px solid var(--border)}.grid2{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+
+/* ---- layout like the Service Console */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+.side{display:grid;gap:14px}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.card-h h3{margin:0;font-size:15px}
+.card-h .sp{flex:1}
+.btn.sm{padding:4px 10px;font-size:12px}
+/* case brief */
+.brief{background:var(--brand-soft);border-color:#b9d3f7}
+.seg-tabs{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg-tabs button{border:0;background:var(--surface-1);color:var(--brand);padding:5px 12px;font-weight:600;font-size:13px}
+.seg-tabs button.on{background:var(--brand-ink);color:#fff}
+.brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;padding:14px 16px}
+.brief-grid h4{margin:0 0 3px;font-size:12px;color:var(--text-secondary)}
+.brief-grid p{margin:0;font-size:13.5px}
+.senti{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.senti i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.senti.green{background:var(--good-bg);color:var(--good-ink)} .senti.green i{background:#2e844a}
+.senti.yellow{background:var(--warn-bg);color:var(--warn-ink)} .senti.yellow i{background:#dd7a01}
+.senti.red{background:var(--bad-bg);color:var(--bad-ink)} .senti.red i{background:#ba0517}
+.reasons{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-secondary)}
+/* thread */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);padding:0 10px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 12px 10px;font-weight:600;color:var(--text-primary);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.tabs .count{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;color:var(--text-secondary)}
+.thread{padding:14px 16px;display:grid;gap:12px;background:var(--surface-2)}
+.earlier{justify-self:center}
+.msg-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;max-width:86%}
+.msg-row.out{justify-self:end}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:#032d60}
+.msg-row.in .av{background:var(--surface-1);color:var(--text-secondary);border:1px solid var(--border)}
+.bubble{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:10px 13px}
+.msg-row.out .bubble{background:var(--brand-soft);border-color:#c9dcf5}
+.bubble .meta{font-size:12px;color:var(--text-secondary);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bubble .meta b{color:var(--text-primary);font-size:13.5px}
+.bubble .body{margin-top:4px;font-size:13.5px;white-space:pre-wrap;word-wrap:break-word}
+.bubble .body.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.linkbtn{border:0;background:none;color:var(--brand);padding:0;font-size:13px;margin-top:4px}
+.clip{font-size:11px;color:var(--text-secondary)}
+.close-banner{margin:0 16px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* side panels */
+.kv2{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;border-bottom:1px solid var(--border);font-size:13px}
+.kv2:last-child{border-bottom:0}
+.kv2>span:first-child{color:var(--text-secondary);white-space:nowrap}
+.kv2>span:last-child{text-align:right;word-break:break-word}
+.kv2.stack{display:block}
+.kv2.stack>span{display:block;text-align:left !important}
+.att{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px}
+.ext{font-size:10px;font-weight:800;text-transform:uppercase;border:1px solid var(--border);border-radius:6px;padding:6px 0;text-align:center;color:var(--text-secondary)}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.brief-grid{grid-template-columns:1fr}.msg-row{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="top">
+    <h1>Case SLA Dashboard</h1>
+    <form id="caseForm">
+      <input id="ref" aria-label="Case URL, Id or number" placeholder="Case link, Case Id (500…) or Case Number (e.g. 00012345)" autocomplete="off">
+      <button class="btn primary" id="loadBtn">Load</button>
+    </form>
+    <span class="conn" id="conn">Not connected</span>
+    <button class="btn" id="settingsBtn">Settings</button>
+  </div>
+
+  <div class="wrap" id="app"><div class="card empty">Enter a case and press Load.</div></div>
+<div id="tip" role="tooltip"></div>
+<dialog id="settings">
+  <form method="dialog" id="credForm">
+    <div class="dh">Salesforce connection</div>
+    <div class="db">
+      <div class="banner info small" id="srcNote">Keys you enter here go only to the local server on this Mac and are kept in its memory until it stops. They are not saved in the browser.</div>
+      <label>SF_DOMAIN_URL<input type="text" id="fDomain" placeholder="https://lambdatest.my.salesforce.com" autocomplete="off" spellcheck="false"></label>
+      <label>SF_CLIENT_ID<input type="password" id="fId" autocomplete="off" spellcheck="false"></label>
+      <label>SF_CLIENT_SECRET<input type="password" id="fSecret" autocomplete="new-password" spellcheck="false"></label>
+      <label class="check" id="kcRow"><input type="checkbox" id="fKeychain"> Also save to the macOS Keychain (service “sf-case-dashboard”)</label>
+      <div class="msg" id="credMsg"></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
+      <div class="small muted">How statuses map to the “who had the case” bar. One status per line; anything not listed counts as <b>with us</b>.</div>
+      <label>Statuses that mean “with customer”<textarea id="fCustomer"></textarea></label>
+      <label>Statuses that mean “closed”<textarea id="fClosed"></textarea></label>
+      <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
+      <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
+      <div class="small muted" id="aiNote">AI case brief (optional). Without a key, the brief and sentiment are rule-based.</div>
+      <label>ANTHROPIC_API_KEY<input type="password" id="fAiKey" autocomplete="new-password" spellcheck="false"></label>
+      <label class="check" id="kcRow2"><input type="checkbox" id="fAiKeychain"> Also save to the macOS Keychain</label>
+      <div><button class="btn" type="button" id="aiKeyBtn">Save AI key</button></div>
+    </div>
+    <div class="df">
+      <button class="btn" type="button" id="forgetBtn">Forget keys for this session</button>
+      <button class="btn" value="cancel" formnovalidate>Close</button>
+      <button class="btn" type="button" id="saveMapBtn">Save mapping</button>
+      <button class="btn primary" type="button" id="connectBtn">Connect</button>
+    </div>
+  </form>
+</dialog>
+</div>
+
+
+<script>
+"use strict";
+const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
+const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
+const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
+const OWNER_COLORS = 8;
+
+// ---------- tiny utils
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("csd:"+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("csd:"+k, JSON.stringify(v)); }catch{} }
+};
+const sfDate = s => s ? new Date(String(s).replace(/\+0000$/, "Z")) : null;
+const fmtDT = d => d ? d.toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
+const fmtD = d => d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+function fmtDur(ms){
+  const m = Math.max(0, Math.round(ms/60000));
+  const d = Math.floor(m/1440), h = Math.floor((m%1440)/60), mi = m%60;
+  if (d) return `${d}d ${h}h`;
+  if (h) return mi ? `${h}h ${mi}m` : `${h}h`;
+  return `${mi}m`;
+}
+function fmtMins(mins, business){
+  if (mins == null || isNaN(mins)) return "—";
+  const b = business ? " business" : "";
+  if (mins < 60) return `${Math.round(mins)} min${business ? " (business)" : ""}`;
+  const h = mins/60;
+  return `${Number.isInteger(h) ? h : h.toFixed(1)}${b} h`;
+}
+const toMins = v => v == null ? null : (typeof v === "number" ? v : parseInt(String(v).split(":")[0], 10));
+const isSfId = v => typeof v === "string" && /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(v) && /^[0-9a-zA-Z]{3}/.test(v) && /\d/.test(v.slice(0,5));
+
+// ---------- state
+let STATUS = null, DATA = null, FILTER = "all";
+const mapping = () => ({
+  customer: store.get("customer", DEFAULT_CUSTOMER).map(s => s.toLowerCase().trim()),
+  closed: store.get("closed", DEFAULT_CLOSED).map(s => s.toLowerCase().trim()),
+});
+function classify(status, map){
+  const s = String(status || "").toLowerCase().trim();
+  if (map.closed.includes(s)) return "closed";
+  if (map.customer.includes(s)) return "customer";
+  return "us";
+}
+const CLASS_LABEL = {us:"With us", customer:"With customer", closed:"Closed"};
+
+// ---------- api
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  let j = null; try{ j = await r.json(); }catch{}
+  if (!r.ok) throw new Error((j && j.error) || `HTTP ${r.status}`);
+  return j;
+}
+async function refreshStatus(){
+  STATUS = await api("/sf-sla/api/status");
+  const c = $("#conn");
+  c.className = "conn" + (STATUS.configured ? " ok" : "");
+  c.textContent = STATUS.demo ? "Demo data" : STATUS.configured ? `Connected · ${STATUS.source}` : "Not connected";
+  $("#kcRow").style.display = STATUS.keychainAvailable ? "" : "none";
+  $("#kcRow2").style.display = STATUS.keychainAvailable ? "" : "none";
+  $("#aiNote").innerHTML = STATUS.aiConfigured
+    ? `AI case brief: using Claude (<b>${esc(STATUS.aiModel)}</b>) with the key from <b>${esc(STATUS.aiSource)}</b>. The case's emails are sent to Anthropic's API when you click Generate.`
+    : "AI case brief (optional). Without a key, the brief and sentiment are rule-based. With a key, the case's emails are sent to Anthropic's API when you click Generate.";
+  $("#srcNote").innerHTML = STATUS.configured && !STATUS.demo
+    ? `Using keys from <b>${esc(STATUS.source)}</b>${STATUS.domain ? " for " + esc(STATUS.domain) : ""}. Enter new values to replace them for this session.`
+    : "Keys you enter here go only to the local server on this Mac and are kept in its memory until it stops. They are not saved in the browser.";
+}
+
+// ---------- settings dialog
+function openSettings(){
+  $("#fCustomer").value = store.get("customer", DEFAULT_CUSTOMER).join("\n");
+  $("#fClosed").value = store.get("closed", DEFAULT_CLOSED).join("\n");
+  $("#fJira").value = store.get("jira", "");
+  if (!$("#fDomain").value && STATUS && STATUS.domain) $("#fDomain").value = STATUS.domain;
+  $("#credMsg").textContent = ""; $("#credMsg").className = "msg";
+  $("#settings").showModal();
+}
+function saveMapping(){
+  const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+  store.set("customer", lines("#fCustomer"));
+  store.set("closed", lines("#fClosed"));
+  store.set("jira", $("#fJira").value.trim());
+  if (DATA) render(DATA);
+}
+$("#settingsBtn").onclick = openSettings;
+$("#saveMapBtn").onclick = () => { saveMapping(); const m=$("#credMsg"); m.className="msg ok"; m.textContent="Mapping saved in this browser."; };
+$("#connectBtn").onclick = async () => {
+  const m = $("#credMsg"); m.className = "msg"; m.textContent = "Signing in to Salesforce…";
+  saveMapping();
+  try{
+    const r = await api("/sf-sla/api/credentials", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({domainUrl: $("#fDomain").value, clientId: $("#fId").value, clientSecret: $("#fSecret").value, saveToKeychain: $("#fKeychain").checked})});
+    $("#fId").value = ""; $("#fSecret").value = "";
+    m.className = "msg ok";
+    m.textContent = "Connected." + (r.keychain ? " Saved to the macOS Keychain." : "") + (r.warning ? " " + r.warning : "");
+    await refreshStatus();
+    setTimeout(() => { $("#settings").close(); loadCase(); }, 600);
+  }catch(e){ m.className = "msg err"; m.textContent = e.message; }
+};
+$("#forgetBtn").onclick = async () => {
+  await api("/sf-sla/api/forget", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+  await refreshStatus();
+  const m=$("#credMsg"); m.className="msg ok";
+  m.textContent = STATUS.configured ? `Forgot the dashboard keys. Still using ${STATUS.source}.` : "Forgot the keys.";
+};
+
+// ---------- load
+$("#caseForm").onsubmit = e => { e.preventDefault(); loadCase(); };
+async function loadCase(){
+  const ref = $("#ref").value.trim() || DEFAULT_REF;
+  if (!ref){ $("#app").innerHTML = `<div class="card empty">Paste a Case link, Case Id (500…) or Case Number and press Load.</div>`; return; }
+  store.set("ref", ref);
+  if (!STATUS.configured){ openSettings(); return; }
+  $("#loadBtn").disabled = true;
+  $("#app").innerHTML = `<div class="card empty">Loading case from Salesforce…</div>`;
+  try{
+    DATA = await api("/sf-sla/api/case?ref=" + encodeURIComponent(ref));
+    render(DATA);
+    const num = DATA.case && DATA.case.CaseNumber;
+    if (num){
+      document.title = `Case ${num} · ${DATA.case.Subject || "SLA Dashboard"}`;
+      try{ history.replaceState(null, "", location.pathname + "?case=" + encodeURIComponent(num)); }catch{}
+    }
+  }catch(e){
+    $("#app").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`;
+  }finally{ $("#loadBtn").disabled = false; }
+}
+
+// ---------- model
+function buildModel(d){
+  const map = mapping();
+  const c = d.case, rel = d.related || {};
+  const created = sfDate(c.CreatedDate);
+  const asOf = d.asOf ? sfDate(d.asOf) : new Date();
+  const closedAt = c.IsClosed && c.ClosedDate ? sfDate(c.ClosedDate) : null;
+  const end = closedAt && closedAt > created ? closedAt : asOf;
+
+  const hist = (d.history || []).map(h => ({...h, t: sfDate(h.CreatedDate)}));
+  const statusH = hist.filter(h => h.Field === "Status" && !isSfId(h.NewValue));
+  const ownerH = hist.filter(h => (h.Field === "Owner" || h.Field === "ownerAssignment") && !isSfId(h.NewValue) && h.NewValue);
+  const emails = (d.emails || []).map(e => ({...e, t: sfDate(e.MessageDate)})).filter(e => e.t);
+
+  // status segments
+  let segs = [], source = "status history";
+  if (statusH.length){
+    let cur = statusH[0].OldValue || c.Status, from = created;
+    for (const h of statusH){
+      if (h.t > from) segs.push({from, to: h.t, status: cur});
+      cur = h.NewValue; from = h.t < from ? from : h.t;
+    }
+    if (end > from) segs.push({from, to: end, status: cur});
+    segs.forEach(s => s.cls = classify(s.status, map));
+  } else if (emails.length){
+    source = "emails (Status changes are not in Case history)";
+    let cls = "us", from = created;
+    for (const e of emails){
+      const next = e.Incoming ? "us" : "customer";
+      if (next !== cls && e.t > from){ segs.push({from, to: e.t, cls, status: CLASS_LABEL[cls]}); from = e.t; }
+      cls = next;
+    }
+    if (c.IsClosed){ segs.push({from, to: end, cls, status: CLASS_LABEL[cls]}); }
+    else if (end > from) segs.push({from, to: end, cls, status: CLASS_LABEL[cls]});
+  } else {
+    source = "current status only";
+    segs = [{from: created, to: end, status: c.Status, cls: classify(c.Status, map)}];
+  }
+  // merge neighbours with same class+status
+  segs = segs.filter(s => s.to > s.from);
+
+  // owner segments
+  let owners = [];
+  if (ownerH.length){
+    let cur = ownerH[0].OldValue || "(first owner)", from = created;
+    for (const h of ownerH){ if (h.t > from) owners.push({from, to: h.t, name: cur}); cur = h.NewValue; from = h.t > from ? h.t : from; }
+    if (end > from) owners.push({from, to: end, name: cur});
+  } else if (rel.Owner && rel.Owner.Name){
+    owners = [{from: created, to: end, name: rel.Owner.Name}];
+  }
+  const ownerOrder = [];
+  owners.forEach(o => { if (!ownerOrder.includes(o.name)) ownerOrder.push(o.name); });
+
+  // totals
+  const tot = {us:0, customer:0, closed:0};
+  segs.forEach(s => tot[s.cls] += s.to - s.from);
+  const span = end - created;
+  let backToUs = 0, reopened = 0;
+  for (let i=1;i<segs.length;i++){
+    if (segs[i].cls === "us" && segs[i-1].cls !== "us") backToUs++;
+    if (segs[i-1].cls === "closed" && segs[i].cls !== "closed") reopened++;
+  }
+  const custEmails = emails.filter(e => e.Incoming);
+  const lastSeg = segs[segs.length-1];
+  const lastIn = custEmails[custEmails.length-1];
+
+  // milestones
+  const ms = (d.milestones || []).map(m => {
+    const target = toMins(m.TargetResponseInMins);
+    const business = !!m.BusinessHoursId;
+    const elapsed = toMins(m.ActualElapsedTimeInMins ?? m.ElapsedTimeInMins);
+    const remaining = toMins(m.TimeRemainingInMins);
+    const since = toMins(m.TimeSinceTargetInMins);
+    const td = sfDate(m.TargetDate), cd = sfDate(m.CompletionDate);
+    let state, cls, time, due;
+    if (m.IsCompleted && !m.IsViolated){ state="Met"; cls="good"; time = elapsed!=null ? `Done in ${fmtMins(elapsed, business)}` : "Done"; due = `Completed ${fmtDT(cd)}`; }
+    else if (m.IsViolated && m.IsCompleted){ state="Violated"; cls="bad"; time = "Completed late"; due = `Completed ${fmtDT(cd)} · target was ${fmtDT(td)}`; }
+    else if (m.IsViolated){ state="Violated"; cls="bad"; time = since ? `Over target by ${fmtMins(since, business)}` : "Over target"; due = `Target was ${fmtDT(td)} · still open`; }
+    else { state="In progress"; cls="info"; time = remaining!=null ? `${fmtMins(remaining, business)} left` : (td ? `${fmtDur(td - asOf)} left (calendar)` : "—"); due = `Due ${fmtDT(td)}`; }
+    return {name: (m.MilestoneType && m.MilestoneType.Name) || "Milestone", target: fmtMins(target, business), state, cls, time, due};
+  });
+  const violated = ms.filter(m => m.state === "Violated").length;
+
+  // notable custom fields
+  const fields = d.fields || [];
+  const find = re => fields.find(f => re.test(f.label) || re.test(f.name));
+  const val = f => f ? c[f.name] : null;
+  const jiraF = fields.find(f => /jira/i.test(f.label + " " + f.name) && c[f.name] && !isSfId(c[f.name]));
+  const arrF = find(/\bARR\b/);
+  const tamF = fields.find(f => /\bTAM\b/.test(f.label) && c[f.name] && !isSfId(c[f.name]));
+  const dueF = fields.find(f => /due\s*date/i.test(f.label) && /date/.test(f.type) && f.custom);
+  const dueMoves = dueF ? hist.filter(h => h.Field === dueF.name && h.OldValue).length : 0;
+
+  return {c, rel, created, end, asOf, closedAt, segs, source, owners, ownerOrder, tot, span, backToUs, reopened,
+          emails, custEmails, lastSeg, lastIn, ms, violated, hist, statusH, ownerH,
+          jira: jiraF ? {label: jiraF.label, value: val(jiraF)} : null,
+          arr: arrF && val(arrF) != null ? val(arrF) : null,
+          tam: tamF ? val(tamF) : null,
+          due: dueF && val(dueF) ? {label: dueF.label, value: sfDate(val(dueF)), moves: dueMoves} : null};
+}
+
+// ---------- render
+function render(d){
+  const M = buildModel(d);
+  const c = M.c, rel = M.rel;
+  const openDays = Math.floor((M.asOf - M.created)/86400000);
+  const ball = M.lastSeg ? M.lastSeg.cls : "us";
+  const ballSince = M.lastSeg ? fmtDur(M.asOf - M.lastSeg.from) : "";
+  const ballText = ball === "us" ? `Waiting on us · ${ballSince}` : ball === "customer" ? `Waiting on customer · ${ballSince}` : "Closed";
+  const jiraBase = store.get("jira", "");
+  const jiraHtml = M.jira ? (/^https?:/.test(M.jira.value) ? `<a href="${esc(M.jira.value)}" target="_blank" rel="noopener">${esc(M.jira.value)}</a>`
+      : jiraBase ? `<a href="${esc(jiraBase + M.jira.value)}" target="_blank" rel="noopener">${esc(M.jira.value)}</a>` : esc(M.jira.value)) : "";
+  const sla = rel.Entitlement && rel.Entitlement.SlaProcess ? rel.Entitlement.SlaProcess.Name : (rel.Entitlement ? rel.Entitlement.Name : "No entitlement on this case");
+  const bh = rel.BusinessHours ? rel.BusinessHours.Name : "";
+
+  const warn = [];
+  if (d.demo) warn.push(`<div class="banner info"><b>Demo data.</b> This is a made-up sample case (fictional names) to show the layout. Stop the server and run <code>python3 server.py</code> (without <code>--demo</code>) for live data.</div>`);
+  (d.warnings || []).forEach(w => warn.push(`<div class="banner warn">Could not read ${esc(w)}</div>`));
+
+  const header = `
+  <div class="card pad">
+    <div class="case-no">Case <b>${esc(c.CaseNumber)}</b><button class="linkbtn" id="copyNum" title="Copy case number">Copy</button>
+      ${d.demo ? `<span class="chip">Demo</span>` : ""}</div>
+    <div class="small muted">Opened ${fmtDT(M.created)} via ${esc(c.Origin || "—")} · ${c.IsClosed ? "closed " + fmtDT(M.closedAt) : "open " + openDays + " days"}
+      ${d.lightningUrl && d.lightningUrl !== "#" ? ` · <a href="${esc(d.lightningUrl)}" target="_blank" rel="noopener">Open in Salesforce</a>` : ""}</div>
+    <div class="head-title">${esc(c.Subject || "(no subject)")}</div>
+    <div class="chips">
+      <span class="chip info">● ${esc(c.Status)}</span>
+      <span class="chip ${ball==="us"?"warn":""}">${esc(ballText)}</span>
+      ${c.Priority ? `<span class="chip">Priority: ${esc(c.Priority)}</span>` : ""}
+      ${c.Type ? `<span class="chip">${esc(c.Type)}</span>` : ""}
+      ${M.arr != null ? `<span class="chip">ARR ${esc(typeof M.arr === "number" ? "$" + M.arr.toLocaleString() : M.arr)}</span>` : ""}
+    </div>
+    <div class="small muted">Owner <b>${esc(rel.Owner ? rel.Owner.Name : "—")}</b>${M.tam ? ` · TAM <b>${esc(M.tam)}</b>` : ""}
+      · Account <b>${esc(rel.Account ? rel.Account.Name : "—")}</b> · Contact <b>${esc(rel.Contact ? rel.Contact.Name : "—")}</b>
+      · <span title="Fetched ${esc(d.fetchedAt)}">as of ${fmtDT(M.asOf)}</span></div>
+  </div>`;
+
+  const msRows = M.ms.map(m => `<tr>
+      <td><b>${esc(m.name)}</b></td>
+      <td><span class="chip ${m.cls}">${m.cls==="good"?"✓ ":m.cls==="bad"?"✕ ":"◷ "}${esc(m.state)}</span></td>
+      <td>${esc(m.target)}</td><td>${esc(m.time)}</td><td>${esc(m.due)}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">No milestones on this case (no entitlement process, or the integration user can't see CaseMilestone).</td></tr>`;
+  const extraRows = (M.jira ? `<tr><td><b>Engineering (Jira)</b><div class="sub">Not an SLA milestone</div></td><td><span class="chip info">Linked</span></td><td>—</td><td>${jiraHtml}</td><td class="sub">${esc(M.jira.label)}</td></tr>` : "")
+    + (M.due ? `<tr><td><b>${esc(M.due.label)}</b><div class="sub">Set by the agent, not the SLA</div></td><td>${M.due.moves ? `<span class="chip warn">Moved ${M.due.moves} time${M.due.moves>1?"s":""}</span>` : `<span class="chip">Set</span>`}</td><td>—</td><td>${M.due.value > M.asOf ? fmtDur(M.due.value - M.asOf) + " left" : "Passed " + fmtDur(M.asOf - M.due.value) + " ago"}</td><td>${fmtDT(M.due.value)}</td></tr>` : "");
+
+  const lastInHtml = M.lastIn ? `${esc(M.lastIn.FromName || M.lastIn.FromAddress)} wrote on ${fmtDT(M.lastIn.t)}${M.lastIn.Snippet ? `: “${esc(M.lastIn.Snippet.slice(0,140))}${M.lastIn.Snippet.length>140?"…":""}”` : "."}` : "No customer emails on this case.";
+
+  const sl = `
+  <div class="card">
+    <div class="sl-head"><h2>Service levels</h2>
+      <span class="chip ${M.violated ? "bad" : "good"}">${M.violated} of ${M.ms.length} milestones violated</span>
+      <span class="small muted">${esc(sla)}${c.Priority ? " · " + esc(c.Priority) : ""}${bh ? " · " + esc(bh) : ""}</span></div>
+    <div class="sl-body">
+      <div class="ball ${ball}">
+        <div class="small muted">Ball in court</div>
+        <div class="big">${esc(ballText)}</div>
+        <div class="small">${lastInHtml}</div>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Milestone</th><th>Status</th><th>Target</th><th>Time</th><th>Due or completed</th></tr></thead>
+        <tbody>${msRows}${extraRows}</tbody></table></div>
+    </div>
+    ${whoHtml(M)}
+  </div>`;
+
+  M.d = d;
+  M.people = peopleIndex(d, M);
+  M.rules = ruleAnalysis(M);
+  const ai = AI_CACHE[c.Id] || d.ai || null;
+  $("#app").innerHTML = warn.join("") + header + sl + `
+    <div class="cols">
+      <div class="side" style="gap:14px">
+        <div class="card brief" id="briefCard">${briefHtml(M, ai)}</div>
+        <div class="card" id="threadCard">${threadCardHtml(M, ai)}</div>
+      </div>
+      <div class="side">
+        ${customerHtml(M)}
+        ${classificationHtml(M)}
+      </div>
+    </div>`;
+  const cn = $("#copyNum"); if (cn) cn.onclick = async () => { try{ await navigator.clipboard.writeText(c.CaseNumber); cn.textContent = "Copied"; }catch{} };
+  bindTips(M);
+  bindThread(M);
+  bindBrief(M);
+}
+
+function pct(t, M){ return ((t - M.created) / M.span) * 100; }
+
+function whoHtml(M){
+  if (!M.span || M.span <= 0) return "";
+  const segHtml = (arr, colorOf, kind) => arr.map((s,i) => {
+    const l = pct(s.from, M), w = Math.max(pct(s.to, M) - l, 0.25);
+    return `<div class="seg ${i===0?"first":""} ${i===arr.length-1?"last":""}" data-k="${kind}" data-i="${i}" style="left:${l}%;width:${w}%;background:${colorOf(s)}"></div>`;
+  }).join("");
+  const clsColor = s => `var(--${s.cls})`;
+  const ownColor = s => `var(--own-${((M.ownerOrder.indexOf(s.name) + 1) % OWNER_COLORS) + 1})`;
+  const marks = M.emails.map((e,i) => `<div class="mk ${e.Incoming?"in":"out"}" data-k="e" data-i="${i}" style="left:${pct(e.t, M)}%"></div>`).join("");
+
+  // axis ticks
+  const dayMs = 86400000, spanDays = M.span / dayMs;
+  const step = [1,2,3,7,14,30,61,91].find(s => spanDays / s <= 10) || 182;
+  const ticks = [];
+  const t0 = new Date(M.created); t0.setHours(0,0,0,0);
+  for (let t = new Date(t0.getTime() + dayMs); t < M.end; t = new Date(t.getTime() + step*dayMs)){
+    const p = pct(t, M); if (p > 2 && p < 98) ticks.push(`<span style="left:${p}%">${fmtD(t)}</span>`);
+  }
+  const p = k => M.span ? Math.round(M.tot[k] / M.span * 100) : 0;
+  const ownerLegend = M.ownerOrder.length > 1 ? `<div class="legend">${M.ownerOrder.slice(0, OWNER_COLORS).map((n,i) => `<span><span class="sw" style="background:var(--own-${((i+1) % OWNER_COLORS)+1})"></span>${esc(n)}</span>`).join("")}${M.ownerOrder.length > OWNER_COLORS ? `<span>+${M.ownerOrder.length-OWNER_COLORS} more (colours repeat)</span>` : ""}</div>` : "";
+
+  return `<div class="who">
+    <div class="who-top"><span>Opened ${fmtDT(M.created)}</span><b>Who had the case</b><span>${M.closedAt ? "Closed " + fmtDT(M.closedAt) : "As of " + fmtDT(M.asOf)}</span></div>
+    <div class="track-label">Emails &nbsp;<span class="sw dot" style="background:var(--mk-in)"></span>customer &nbsp;<span class="sw dot" style="background:var(--mk-out)"></span>us</div>
+    <div class="track marks">${marks}</div>
+    <div class="track" aria-label="Ball in court over time">${segHtml(M.segs, clsColor, "s")}</div>
+    ${M.owners.length ? `<div class="track-label">Owner</div><div class="track thin">${segHtml(M.owners, ownColor, "o")}</div>` : ""}
+    <div class="axis">${ticks.join("")}</div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--us)"></span><b>With us ${fmtDur(M.tot.us)}</b> · ${p("us")}%</span>
+      <span><span class="sw" style="background:var(--customer)"></span><b>With customer ${fmtDur(M.tot.customer)}</b> · ${p("customer")}%</span>
+      <span><span class="sw" style="background:var(--closed)"></span><b>Closed ${fmtDur(M.tot.closed)}</b> · ${p("closed")}%</span>
+      <span>Back with us ${M.backToUs} time${M.backToUs===1?"":"s"} · reopened after close ${M.reopened} time${M.reopened===1?"":"s"} · ${M.custEmails.length} customer email${M.custEmails.length===1?"":"s"}</span>
+    </div>
+    ${ownerLegend}
+    <div class="small muted" style="margin-top:6px">Calendar time, built from ${esc(M.source)}. SLA milestone times above are in business hours.</div>
+  </div>`;
+}
+
+function activityHtml(M){
+  const rows = [];
+  M.statusH.forEach(h => rows.push({t:h.t, k:"status", tag:`<span class="dir st">Status</span>`, what:`${esc(h.OldValue||"—")} → <b>${esc(h.NewValue)}</b>`, by:h.CreatedBy && h.CreatedBy.Name}));
+  M.ownerH.forEach(h => rows.push({t:h.t, k:"owner", tag:`<span class="dir st">Owner</span>`, what:`${esc(h.OldValue||"—")} → <b>${esc(h.NewValue)}</b>`, by:h.CreatedBy && h.CreatedBy.Name}));
+  M.emails.forEach(e => rows.push({t:e.t, k:"email", tag:`<span class="dir ${e.Incoming?"in":"out"}">${e.Incoming?"Customer email":"Our email"}</span>`, what:esc(e.Snippet || e.Subject || ""), by:e.FromName || e.FromAddress}));
+  M.hist.filter(h => !["Status","Owner","ownerAssignment","created"].includes(h.Field) && !isSfId(h.NewValue))
+    .forEach(h => rows.push({t:h.t, k:"other", tag:`<span class="dir st">${esc(h.Field.replace(/__c$/,"").replace(/_/g," "))}</span>`,
+      what:`${esc(fmtVal(h.OldValue))} → <b>${esc(fmtVal(h.NewValue))}</b>`, by:h.CreatedBy && h.CreatedBy.Name}));
+  rows.sort((a,b) => a.t - b.t);
+  M._rows = rows;
+  const counts = k => rows.filter(r => k==="all" || r.k===k).length;
+  const btn = (k,l) => `<button data-f="${k}" class="${FILTER===k?"on":""}">${l} (${counts(k)})</button>`;
+  return `<div>
+    <div class="filters">${btn("all","All")}${btn("status","Status")}${btn("owner","Owner")}${btn("email","Emails")}${btn("other","Other fields")}</div>
+    <div style="overflow-x:auto"><table><thead><tr><th style="width:190px">When</th><th style="width:140px">What</th><th>Detail</th><th style="width:180px">By</th></tr></thead>
+    <tbody id="actBody">${actRows(rows)}</tbody></table></div></div>`;
+}
+const fmtVal = v => { if (v == null) return "—"; if (/^\d{4}-\d\d-\d\dT/.test(v)) return fmtDT(sfDate(v)); return String(v); };
+function actRows(rows){
+  const r = rows.filter(x => FILTER==="all" || x.k===FILTER);
+  return r.map(x => `<tr><td class="small">${fmtDT(x.t)}</td><td>${x.tag}</td><td class="small">${x.what}</td><td class="small muted">${esc(x.by||"")}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Nothing here.</td></tr>`;
+}
+function bindFilters(M){
+  document.querySelectorAll(".filters button").forEach(b => b.onclick = () => {
+    FILTER = b.dataset.f;
+    document.querySelectorAll(".filters button").forEach(x => x.classList.toggle("on", x === b));
+    $("#actBody").innerHTML = actRows(M._rows);
+  });
+}
+
+function bindTips(M){
+  const tip = $("#tip");
+  const ownerAt = t => { const o = M.owners.find(o => t >= o.from && t < o.to); return o ? o.name : null; };
+  document.querySelectorAll("[data-k]").forEach(el => {
+    el.addEventListener("mousemove", ev => {
+      const i = +el.dataset.i, k = el.dataset.k;
+      let h = "";
+      if (k === "s"){ const s = M.segs[i]; const o = ownerAt(s.from);
+        h = `<b>${esc(CLASS_LABEL[s.cls])} · ${esc(s.status)}</b>${fmtDT(s.from)} → ${fmtDT(s.to)}<br>${fmtDur(s.to - s.from)}${o ? `<br>Owner: ${esc(o)}` : ""}`; }
+      else if (k === "o"){ const s = M.owners[i]; h = `<b>${esc(s.name)}</b>${fmtDT(s.from)} → ${fmtDT(s.to)}<br>${fmtDur(s.to - s.from)}`; }
+      else if (k === "e"){ const e = M.emails[i]; h = `<b>${e.Incoming ? "Customer email" : "Our email"} · ${fmtDT(e.t)}</b>${esc(e.FromName || e.FromAddress || "")}${e.Snippet ? `<br>${esc(e.Snippet.slice(0,180))}` : ""}`; }
+      tip.innerHTML = h; tip.style.display = "block";
+      const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+      tip.style.left = x + "px"; tip.style.top = (ev.clientY + 16) + "px";
+    });
+    el.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+}
+
+$("#aiKeyBtn").onclick = async () => {
+  const m = $("#credMsg"); m.className = "msg";
+  try{
+    const r = await api("/sf-sla/api/ai-key", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({apiKey: $("#fAiKey").value, saveToKeychain: $("#fAiKeychain").checked})});
+    $("#fAiKey").value = "";
+    m.className = "msg ok"; m.textContent = "AI key saved for this session." + (r.keychain ? " Also saved to the macOS Keychain." : "") + (r.warning ? " " + r.warning : "");
+    await refreshStatus(); if (DATA) render(DATA);
+  }catch(e){ m.className = "msg err"; m.textContent = e.message; }
+};
+
+// =====================================================================
+// Conversation, customer, classification, case brief
+// =====================================================================
+const AI_CACHE = {};
+let THREAD_TAB = "thread", SHOW_ALL = false, BRIEF_TAB = "brief";
+const initials = n => String(n || "?").replace(/[<>"]/g,"").split(/[\s.@_-]+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join("") || "?";
+const SENTI_WORD = {green:"Green", yellow:"Yellow", red:"Red"};
+const sentiChip = (color, label) => `<span class="senti ${color}"><i></i>${SENTI_WORD[color] || color}${label ? " · " + esc(label) : ""}</span>`;
+
+function peopleIndex(d, M){
+  const byEmail = {};
+  (d.users || []).forEach(u => { if (u.Email) byEmail[u.Email.toLowerCase()] = u; });
+  const owner = d.related && d.related.Owner ? d.related.Owner : {};
+  const ourDomains = new Set(M.emails.filter(e => !e.Incoming && e.FromAddress).map(e => e.FromAddress.split("@")[1].toLowerCase()));
+  const role = e => {
+    if (e.Incoming) return "Customer";
+    const u = byEmail[(e.FromAddress || "").toLowerCase()];
+    if ((owner.Name && e.FromName === owner.Name) || (owner.Email && (e.FromAddress||"").toLowerCase() === owner.Email.toLowerCase())) return "Case owner";
+    return (u && u.Title) || "Support";
+  };
+  return {role, ourDomains};
+}
+
+// ---- rule-based sentiment + summary (used when there is no AI brief)
+const RED_WORDS = ["unacceptable","escalat","frustrat","disappoint","angry","terrible","worst","cancel","churn","refund","no response","still not","still no","not resolved","again and again","blocker","blocking","production down","critical","urgent","asap","immediately","deadline","losing","lost confidence"];
+const GREEN_WORDS = ["thank","thanks","appreciate","great","works now","working now","working fine","resolved","fixed","helpful","perfect","can be closed","consider this","close the ticket","close this","all good","no further","looks good","that helps","will follow your recommendation"];
+const CLOSE_RE = /(can (be|consider[^.]{0,30}) closed|close (the|this) (ticket|case|session)|consider this (support session|ticket|case)? ?closed|no further (questions|assistance)|you can close)/i;
+function scoreText(t){
+  const s = String(t || "").toLowerCase();
+  let red = 0, green = 0, hits = [];
+  RED_WORDS.forEach(w => { if (s.includes(w)){ red++; hits.push(w); } });
+  GREEN_WORDS.forEach(w => { if (s.includes(w)) green++; });
+  const bangs = (s.match(/!{2,}|\?{2,}/g) || []).length;
+  red += bangs * 0.5;
+  const score = green - red * 1.5;
+  const color = score <= -2 ? "red" : score < 0 || (red > 0 && green === 0) ? "yellow" : "green";
+  return {color, red, green, hits};
+}
+function firstSentences(t, n=2, max=260){
+  const clean = String(t || "").replace(/^(hi|hello|hey|dear)[^\n,]*[,!]?\s*/i, "").replace(/\s+/g, " ").trim();
+  const parts = clean.match(/[^.!?]+[.!?]+/g) || [clean];
+  let out = parts.slice(0, n).join(" ").trim();
+  return out.length > max ? out.slice(0, max - 1) + "…" : out;
+}
+function ruleAnalysis(M){
+  const cust = M.emails.filter(e => e.Incoming);
+  const per = {};
+  cust.forEach(e => per[e.Id] = scoreText(e.Clean || e.Snippet));
+  const reasons = [];
+  let level = 0; // 0 green, 1 yellow, 2 red
+  const recent = cust.slice(-3);
+  recent.forEach((e, i) => {
+    const sc = per[e.Id], w = i === recent.length - 1 ? 1 : 0.6;
+    if (sc.color === "red" && w === 1){ level = Math.max(level, 2); reasons.push(`Latest customer email sounds upset (${sc.hits.slice(0,3).join(", ")})`); }
+    else if (sc.color === "red"){ level = Math.max(level, 1); reasons.push(`Recent customer email sounded upset on ${fmtD(e.t)}`); }
+    else if (sc.color === "yellow" && w === 1){ level = Math.max(level, 1); reasons.push("Latest customer email shows some impatience"); }
+  });
+  const last = cust[cust.length - 1];
+  const closeMsg = [...cust].reverse().find(e => CLOSE_RE.test(e.Clean || e.Snippet || ""));
+  const closeSignal = !!(closeMsg && closeMsg === last);
+  if (M.violated){ level = Math.max(level, 1); reasons.push(`${M.violated} SLA milestone${M.violated>1?"s":""} violated`); }
+  if (M.reopened >= 2){ level = Math.max(level, 1); reasons.push(`Reopened ${M.reopened} times after close`); }
+  const ball = M.lastSeg ? M.lastSeg.cls : "us";
+  const waitH = M.lastSeg ? (M.asOf - M.lastSeg.from) / 3600000 : 0;
+  if (ball === "us" && waitH > 48 && !closeSignal){ level = Math.max(level, 1); reasons.push(`Customer has waited ${fmtDur(waitH*3600000)} for us`); }
+  const followUps = (() => { let n = 0, run = 0; M.emails.forEach(e => { if (e.Incoming){ run++; if (run >= 2) n++; } else run = 0; }); return n; })();
+  if (followUps >= 2){ level = Math.max(level, 1); reasons.push(`Customer wrote twice in a row ${followUps} times`); }
+  if (closeSignal){ level = Math.min(level, 1); reasons.unshift("Latest customer email agrees to close"); if (level === 1 && M.violated && reasons.length <= 2) level = 0; }
+  if (!reasons.length) reasons.push(last && per[last.Id].green ? "Latest customer email is positive" : "No negative signals in recent customer emails");
+  const color = ["green","yellow","red"][level];
+  const label = {green:"Calm / satisfied", yellow:"Needs attention", red:"At risk"}[color];
+
+  const first = cust[0] || M.emails[0];
+  const problem = first ? firstSentences(first.Clean || first.Snippet, 2) : (M.c.Description ? firstSentences(M.c.Description, 2) : M.c.Subject);
+  const lastAny = M.emails[M.emails.length - 1];
+  const ballTxt = ball === "us" ? `waiting on us for ${fmtDur(waitH*3600000)}` : ball === "customer" ? `waiting on the customer for ${fmtDur(waitH*3600000)}` : "closed";
+  let where = `Status ${M.c.Status}, ${ballTxt}.`;
+  if (lastAny) where += ` Last email from ${lastAny.FromName || lastAny.FromAddress} on ${fmtD(lastAny.t)}: “${firstSentences(lastAny.Clean || lastAny.Snippet, 1, 160)}”`;
+  let next;
+  if (M.c.IsClosed) next = "Case is closed. No action unless the customer writes again.";
+  else if (closeSignal) next = "The customer agreed to close: send a short closing note and close the case.";
+  else if (ball === "us") next = `Reply to the customer; they have been waiting ${fmtDur(waitH*3600000)}.`;
+  else if (ball === "customer" && waitH > 72) next = `Follow up: no reply from the customer for ${fmtDur(waitH*3600000)}.`;
+  else next = "Wait for the customer's reply.";
+  const closeText = closeSignal ? `${last.FromName || "The customer"} said on ${fmtD(last.t)} that the case can be closed.` : "";
+  const msgColors = {}; Object.keys(per).forEach(k => msgColors[k] = per[k].color);
+  return {problem, rootCause: "Not inferred by the rule-based summary. Generate the AI brief to read the root cause from the thread.",
+          whereItStands: where, nextStep: next, sentiment: {color, label, reasons}, closeSignal, closeSignalText: closeText, msgColors, rule: true};
+}
+
+function briefModel(M, ai){
+  if (!ai) return M.rules;
+  const msgColors = {}; (ai.messages || []).forEach(m => msgColors[m.id] = m.color);
+  return {...ai, msgColors: Object.keys(msgColors).length ? msgColors : M.rules.msgColors, rule: false};
+}
+
+function briefHtml(M, ai){
+  const B = briefModel(M, ai);
+  const nCust = M.emails.filter(e => e.Incoming).length;
+  const src = B.rule ? `Rule-based · from ${nCust} customer email${nCust===1?"":"s"}`
+    : `Claude${ai.model && ai.model !== "demo" ? " (" + esc(ai.model) + ")" : ""} · from ${ai.customerEmails ?? nCust} customer emails · ${ai.generatedAt ? "generated " + fmtDT(sfDate(ai.generatedAt)) : ""}`;
+  const canAI = STATUS && STATUS.aiConfigured;
+  const s = B.sentiment || {color:"green", reasons:[]};
+  const body = BRIEF_TAB === "brief" ? `
+    <div class="brief-grid">
+      <div><h4>Problem</h4><p>${esc(B.problem)}</p></div>
+      <div><h4>Root cause</h4><p>${esc(B.rootCause)}</p></div>
+      <div><h4>Where it stands</h4><p>${esc(B.whereItStands)}</p></div>
+      <div><h4>Suggested next step</h4><p>${esc(B.nextStep)}</p></div>
+    </div>` : `
+    <div class="brief-grid">
+      <div><h4>Customer sentiment</h4><p>${sentiChip(s.color, s.label)}</p>
+        <ul class="reasons">${(s.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>
+      <div><h4>Per customer email</h4><p class="small">${M.emails.filter(e => e.Incoming).map(e => {
+        const c = B.msgColors[e.Id] || "green"; return `<span title="${esc(fmtDT(e.t))}" style="margin-right:8px;white-space:nowrap">${sentiChip(c)} ${fmtD(e.t)}</span>`; }).join(" ") || "No customer emails."}</p>
+        <p class="small muted" style="margin-top:8px">${B.rule ? "Rule-based: keywords in customer emails, SLA violations, reopen count, waiting time and back-to-back customer emails." : "Judged by Claude from the whole thread, weighting recent customer emails."}</p></div>
+    </div>`;
+  return `<div class="card-h">
+      <div class="seg-tabs"><button data-bt="brief" class="${BRIEF_TAB==="brief"?"on":""}">✦ Case brief</button><button data-bt="senti" class="${BRIEF_TAB==="senti"?"on":""}">Sentiment</button></div>
+      ${sentiChip(s.color, s.label)}
+      <span class="small muted">${src}</span><span class="sp"></span>
+      ${canAI ? `<button class="btn sm" id="aiBtn">${B.rule ? "Generate AI brief" : "Regenerate"}</button>` : `<button class="btn sm" id="aiSetup" title="Add an Anthropic key in Settings">Set up AI brief</button>`}
+      <button class="btn sm" id="copyBrief">Copy</button>
+    </div>${body}<div class="msg small" id="aiMsg" style="padding:0 16px 10px"></div>`;
+}
+
+function emailAttachments(M, id){ return (M.d.attachments || []).filter(a => a.LinkedEntityId === id).length; }
+
+function bubbleHtml(M, e, colors){
+  const out = !e.Incoming;
+  const name = e.FromName || e.FromAddress || "Unknown";
+  const role = M.people.role(e);
+  const color = e.Incoming ? colors[e.Id] : null;
+  const body = e.Clean || e.Snippet || "";
+  const long = body.length > 180 || body.split("\n").length > 2;
+  const nAtt = emailAttachments(M, e.Id);
+  return `<div class="msg-row ${out ? "out" : "in"}">
+    <div class="av" title="${esc(name)}">${esc(initials(name))}</div>
+    <div class="bubble">
+      <div class="meta"><b>${esc(name)}</b><span>${esc(role)} · ${fmtDT(e.t)}</span>
+        ${color ? sentiChip(color) : ""}${nAtt || e.HasAttachment ? `<span class="clip">📎 ${nAtt || ""} attachment${nAtt===1?"":"s"}</span>` : ""}</div>
+      <div class="body ${long ? "clamp" : ""}" data-body="${esc(e.Id)}">${esc(body)}</div>
+      ${long ? `<button class="linkbtn" data-exp="${esc(e.Id)}">Show full email</button>` : ""}
+    </div></div>`;
+}
+
+function threadCardHtml(M, ai){
+  const B = briefModel(M, ai);
+  const nAtt = (M.d.attachments || []).length;
+  const tab = (k, l, n) => `<button data-tt="${k}" class="${THREAD_TAB===k?"on":""}">${l}${n != null ? `<span class="count">${n}</span>` : ""}</button>`;
+  let content = "";
+  if (THREAD_TAB === "thread"){
+    const em = M.emails;
+    const KEEP = 6;
+    const hidden = SHOW_ALL ? [] : em.slice(0, Math.max(0, em.length - KEEP));
+    const shown = em.slice(hidden.length);
+    content = `<div class="thread">
+      ${hidden.length ? `<button class="btn sm earlier" id="earlier">Show earlier messages (${fmtD(hidden[0].t)}–${fmtD(hidden[hidden.length-1].t)})</button>` : ""}
+      ${shown.map(e => bubbleHtml(M, e, B.msgColors || {})).join("") || `<div class="muted">No emails on this case.</div>`}
+    </div>
+    ${B.closeSignal ? `<div class="banner info close-banner"><span>${esc(B.closeSignalText || "The customer agreed to close.")}</span>${M.d.lightningUrl && M.d.lightningUrl !== "#" ? `<a class="btn sm" href="${esc(M.d.lightningUrl)}" target="_blank" rel="noopener">Reply in Salesforce</a>` : ""}</div>` : ""}`;
+  } else if (THREAD_TAB === "activity"){
+    content = activityHtml(M);
+  } else {
+    const att = [...(M.d.attachments || [])].sort((a,b) => String(a.ContentDocument && a.ContentDocument.CreatedDate).localeCompare(String(b.ContentDocument && b.ContentDocument.CreatedDate)));
+    const base = (M.d.lightningUrl || "").split("/lightning/")[0];
+    const sz = b => b == null ? "" : b > 1048576 ? (b/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b/1024)) + " KB";
+    content = att.map(a => { const cd = a.ContentDocument || {}; const onEmail = a.LinkedEntityId !== M.c.Id;
+      return `<div class="att"><div class="ext">${esc(cd.FileExtension || "file")}</div>
+        <div><b>${base && base !== "#" ? `<a href="${esc(base)}/lightning/r/ContentDocument/${esc(a.ContentDocumentId)}/view" target="_blank" rel="noopener">${esc(cd.Title)}</a>` : esc(cd.Title)}</b>
+        <div class="sub">${onEmail ? "On an email" : "On the case"} · ${fmtDT(sfDate(cd.CreatedDate))}</div></div><span class="sub">${sz(cd.ContentSize)}</span></div>`; }).join("")
+      || `<div class="empty" style="padding:30px">No files on this case or its emails.</div>`;
+  }
+  return `<div class="tabs">${tab("thread","Customer thread")}${tab("activity","All activity")}${tab("files","Attachments", nAtt)}</div>${content}`;
+}
+
+function pickField(fields, rec, re, exclude){
+  const f = (fields || []).find(f => (re.test(f.label) || re.test(f.name)) && rec[f.name] != null && rec[f.name] !== "" && !isSfId(rec[f.name]) && !(exclude && exclude.test(f.label)));
+  return f ? {label: f.label, value: rec[f.name], type: f.type} : null;
+}
+const money = v => typeof v === "number" ? "$" + v.toLocaleString() : v;
+
+function customerHtml(M){
+  const d = M.d, rel = d.related || {}, acc = d.account || {}, af = d.accountFields || [];
+  const base = (d.lightningUrl || "").split("/lightning/")[0];
+  const link = (id, txt) => id && base && base !== "#" ? `<a href="${esc(base)}/lightning/r/${esc(id)}/view" target="_blank" rel="noopener">${esc(txt)}</a>` : esc(txt);
+  const arr = pickField(d.fields, M.c, /\bARR\b/) || pickField(af, acc, /\bARR\b/) || pickField(af, acc, /annual recurring revenue/i);
+  const tenant = pickField(d.fields, M.c, /tenant/i) || pickField(af, acc, /tenant/i);
+  const tam = pickField(d.fields, M.c, /\bTAM\b/) || pickField(af, acc, /\bTAM\b/);
+  const contactEmail = rel.Contact && rel.Contact.Email ? rel.Contact.Email.toLowerCase() : "";
+  const others = new Map();
+  M.emails.forEach(e => {
+    const addrs = [e.Incoming ? e.FromAddress : "", e.ToAddress, e.CcAddress].join(";").split(/[;,]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    addrs.forEach(a => { const dom = a.split("@")[1]; if (a !== contactEmail && !M.people.ourDomains.has(dom) && !/support@|noreply|no-reply/.test(a)) others.set(a, a); });
+    if (e.Incoming && e.FromName && e.FromAddress && e.FromAddress.toLowerCase() !== contactEmail) others.set(e.FromAddress.toLowerCase(), e.FromName);
+  });
+  const nameOf = a => others.get(a) !== a ? others.get(a) : a.split("@")[0].split(/[._]/).map(w => w[0] ? w[0].toUpperCase() + w.slice(1) : w).join(" ");
+  const row = (k, v, stack) => v ? `<div class="kv2${stack?" stack":""}"><span>${k}</span><span>${v}</span></div>` : "";
+  return `<div class="card"><div class="card-h"><h3>Customer</h3></div>
+    ${row("Account", rel.Account ? link(M.c.AccountId, rel.Account.Name) : "—")}
+    ${row(esc(arr ? arr.label : "ARR"), arr ? esc(money(arr.value)) : "")}
+    ${row(esc(tenant ? tenant.label : "Tenant"), tenant ? esc(tenant.value) : "")}
+    ${row("Contact", rel.Contact ? `${link(M.c.ContactId, rel.Contact.Name)}${rel.Contact.Email ? `<br><span class="sub">${esc(rel.Contact.Email)}</span>` : ""}` : "—")}
+    ${row("Also on the thread", [...others.keys()].map(a => `<span title="${esc(a)}">${esc(nameOf(a))}</span>`).join("<br>"))}
+    ${row("Account owner", rel.Account && rel.Account.Owner ? esc(rel.Account.Owner.Name) : "")}
+    ${row(esc(tam ? tam.label : "TAM owner"), tam ? esc(tam.value) : "")}
+  </div>`;
+}
+
+function classificationHtml(M){
+  const c = M.c, f = M.d.fields || [];
+  const items = [];
+  const add = (label, v) => { if (v != null && v !== "" && !items.some(i => i.label === label)) items.push({label, value: v}); };
+  add("Type", c.Type);
+  const prod = pickField(f, c, /^product\b|product$/i); if (prod) add(prod.label, prod.value);
+  const cat = pickField(f, c, /issue.?category|^category$/i, /sub/i); if (cat) add(cat.label, cat.value);
+  const sub = pickField(f, c, /sub.?category/i); if (sub) add(sub.label, sub.value);
+  add("Reason", c.Reason);
+  add("Priority", c.Priority);
+  add("Case origin", c.Origin);
+  const base = (M.d.lightningUrl || "").split("/lightning/")[0];
+  return `<div class="card"><div class="card-h"><h3>Classification</h3><span class="sp"></span>${M.d.lightningUrl && M.d.lightningUrl !== "#" ? `<a class="btn sm" href="${esc(M.d.lightningUrl)}" target="_blank" rel="noopener">Edit</a>` : ""}</div>
+    ${items.map(i => `<div class="kv2${String(i.value).length > 28 ? " stack" : ""}"><span>${esc(i.label)}</span><span>${esc(i.value)}</span></div>`).join("") || `<div class="kv2"><span class="muted">No classification fields set.</span></div>`}
+  </div>`;
+}
+
+function bindThread(M){
+  const card = $("#threadCard");
+  card.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { THREAD_TAB = b.dataset.tt; rerenderThread(M); });
+  const ear = $("#earlier"); if (ear) ear.onclick = () => { SHOW_ALL = true; rerenderThread(M); };
+  card.querySelectorAll("[data-exp]").forEach(b => {
+    const el = card.querySelector(`[data-body="${CSS.escape(b.dataset.exp)}"]`);
+    if (el && el.scrollHeight <= el.clientHeight + 2 && !el.textContent.includes("\n")) b.remove();
+  });
+  card.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
+    const el = card.querySelector(`[data-body="${CSS.escape(b.dataset.exp)}"]`);
+    const open = el.classList.toggle("clamp");
+    b.textContent = open ? "Show full email" : "Show less";
+  });
+  if (THREAD_TAB === "activity") bindFilters(M);
+}
+function rerenderThread(M){ $("#threadCard").innerHTML = threadCardHtml(M, AI_CACHE[M.c.Id] || M.d.ai); bindThread(M); }
+
+function bindBrief(M){
+  const card = $("#briefCard");
+  card.querySelectorAll("[data-bt]").forEach(b => b.onclick = () => { BRIEF_TAB = b.dataset.bt; card.innerHTML = briefHtml(M, AI_CACHE[M.c.Id] || M.d.ai); bindBrief(M); });
+  const setup = $("#aiSetup"); if (setup) setup.onclick = openSettings;
+  $("#copyBrief").onclick = async () => {
+    const B = briefModel(M, AI_CACHE[M.c.Id] || M.d.ai);
+    const txt = `Case ${M.c.CaseNumber}: ${M.c.Subject}\n\nProblem: ${B.problem}\nRoot cause: ${B.rootCause}\nWhere it stands: ${B.whereItStands}\nSuggested next step: ${B.nextStep}\nCustomer sentiment: ${SENTI_WORD[B.sentiment.color]} (${B.sentiment.label}) - ${(B.sentiment.reasons||[]).join("; ")}`;
+    try{ await navigator.clipboard.writeText(txt); $("#aiMsg").className = "msg small ok"; $("#aiMsg").textContent = "Copied."; }
+    catch{ $("#aiMsg").textContent = "Couldn't copy here."; }
+  };
+  const btn = $("#aiBtn");
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true; const m = $("#aiMsg"); m.className = "msg small"; m.textContent = "Asking Claude to read the thread…";
+    try{
+      const ai = await api("/sf-sla/api/ai", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({caseId: M.c.Id, force: !!(AI_CACHE[M.c.Id] || M.d.ai)})});
+      AI_CACHE[M.c.Id] = ai;
+      card.innerHTML = briefHtml(M, ai); bindBrief(M); rerenderThread(M);
+    }catch(e){ m.className = "msg small err"; m.textContent = e.message; btn.disabled = false; }
+  };
+}
+
+// ---------- boot
+(async () => {
+  const qp = new URLSearchParams(location.search).get("case");
+  $("#ref").value = qp || store.get("ref", DEFAULT_REF);
+  try{ await refreshStatus(); }catch(e){
+    $("#app").innerHTML = `<div class="banner bad">The local server isn't answering (${esc(e.message)}). Start it with <code>python3 server.py</code>.</div>`; return;
+  }
+  if (!STATUS.configured) openSettings();
+  else if ($("#ref").value.trim()) loadCase();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+"""
+Case SLA Dashboard - local server.
+
+Serves index.html at http://127.0.0.1:8767/sf-sla and proxies read-only Salesforce
+REST calls (Case, CaseMilestone, CaseHistory, EmailMessage) using the OAuth 2.0
+Client Credentials flow.
+
+Credentials are looked up in this order and never written to disk by this script:
+  1. Entered in the dashboard (Settings) - kept in this process's memory only
+  2. Environment variables  SF_CLIENT_ID / SF_CLIENT_SECRET / SF_DOMAIN_URL
+  3. A .env file next to this script
+  4. macOS Keychain, service "sf-case-dashboard", accounts SF_CLIENT_ID,
+     SF_CLIENT_SECRET, SF_DOMAIN_URL
+
+Optional AI case brief (Claude): ANTHROPIC_API_KEY from the same four places
+(Keychain account ANTHROPIC_API_KEY). Without it the dashboard uses a
+rule-based summary and sentiment instead.
+
+Only the Python standard library is used.
+
+Usage:
+  python3 server.py               # real data
+  python3 server.py --demo        # sample data, no Salesforce call
+  python3 server.py --port 8767
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KEYCHAIN_SERVICE = "sf-case-dashboard"
+KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
+API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
+APP_ID = "sf-sla-dashboard"
+BASE = "/sf-sla"  # every page and API path lives under this prefix
+
+_lock = threading.Lock()
+_state = {
+    "creds": None,          # dict with the three keys
+    "source": None,         # where they came from
+    "token": None,          # access token
+    "instance_url": None,
+    "describe": None,       # cached Case describe (labels/types)
+    "acc_describe": None,   # cached Account describe
+    "ai_key": None,         # Anthropic key entered in the dashboard (memory only)
+    "cases": {},            # last fetched data per case id (memory only, for the AI brief)
+    "ai_cache": {},         # AI brief per case id + thread fingerprint (memory only)
+}
+AI_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+DEMO = False
+
+
+# ---------------------------------------------------------------- credentials
+def _read_env_file():
+    p = HERE / ".env"
+    out = {}
+    if not p.exists():
+        return out
+    for line in p.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+def _read_keychain(name):
+    if sys.platform != "darwin":
+        return None
+    try:
+        r = subprocess.run(
+            ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name, "-w"],
+            capture_output=True, text=True, timeout=10,
+        )
+        return r.stdout.strip() or None if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def _write_keychain(name, value):
+    if sys.platform != "darwin":
+        raise RuntimeError("Keychain saving works on macOS only.")
+    r = subprocess.run(
+        ["security", "add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", name, "-w", value],
+        capture_output=True, text=True, timeout=10,
+    )
+    if r.returncode != 0:
+        raise RuntimeError("Keychain refused the save: " + (r.stderr.strip() or "unknown error"))
+
+
+def _complete(d):
+    return d and all(d.get(k) for k in KEYS)
+
+
+def load_creds():
+    """Return (creds, source) from the first complete source, or (None, None)."""
+    if _complete(_state["creds"]):
+        return _state["creds"], _state["source"]
+    env = {k: os.environ.get(k) for k in KEYS}
+    if _complete(env):
+        return env, "environment variables"
+    dot = _read_env_file()
+    if _complete(dot):
+        return {k: dot[k] for k in KEYS}, ".env file"
+    kc = {k: _read_keychain(k) for k in KEYS}
+    if _complete(kc):
+        return kc, "macOS Keychain"
+    return None, None
+
+
+def load_ai_key():
+    """Anthropic key: dashboard (memory) > env > .env > Keychain. Returns (key, source)."""
+    if _state["ai_key"]:
+        return _state["ai_key"], "entered in dashboard (memory only)"
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return os.environ["ANTHROPIC_API_KEY"], "environment variable"
+    v = _read_env_file().get("ANTHROPIC_API_KEY")
+    if v:
+        return v, ".env file"
+    v = _read_keychain("ANTHROPIC_API_KEY")
+    if v:
+        return v, "macOS Keychain"
+    return None, None
+
+
+def normalise_domain(url):
+    url = (url or "").strip().rstrip("/")
+    if not url:
+        return url
+    if not url.startswith("http"):
+        url = "https://" + url
+    # Lightning URLs (*.lightning.force.com) do not serve the OAuth endpoint;
+    # map them to the My Domain login host.
+    url = re.sub(r"\.lightning\.force\.com$", ".my.salesforce.com", url)
+    return url
+
+
+# --------------------------------------------------------------- salesforce
+class SFError(Exception):
+    def __init__(self, msg, status=500):
+        super().__init__(msg)
+        self.status = status
+
+
+def _http(method, url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read().decode() or "null")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")
+        try:
+            body = json.loads(body)
+        except Exception:
+            pass
+        return e.code, body
+    except urllib.error.URLError as e:
+        raise SFError(f"Could not reach Salesforce: {e.reason}", 502)
+
+
+def get_token(force=False):
+    with _lock:
+        if _state["token"] and not force:
+            return _state["token"], _state["instance_url"]
+        creds, source = load_creds()
+        if not creds:
+            raise SFError("No Salesforce credentials yet. Open Settings in the dashboard.", 401)
+        domain = normalise_domain(creds["SF_DOMAIN_URL"])
+        body = urllib.parse.urlencode({
+            "grant_type": "client_credentials",
+            "client_id": creds["SF_CLIENT_ID"],
+            "client_secret": creds["SF_CLIENT_SECRET"],
+        }).encode()
+        status, data = _http("POST", domain + "/services/oauth2/token", body,
+                             {"Content-Type": "application/x-www-form-urlencoded"})
+        if status != 200 or not isinstance(data, dict) or "access_token" not in data:
+            detail = data.get("error_description") or data.get("error") if isinstance(data, dict) else str(data)[:200]
+            raise SFError(f"Salesforce sign-in failed ({status}): {detail}", 401)
+        _state["token"] = data["access_token"]
+        _state["instance_url"] = data.get("instance_url") or domain
+        _state["source"] = _state["source"] or source
+        return _state["token"], _state["instance_url"]
+
+
+def sf_get(path):
+    for attempt in (0, 1):
+        token, inst = get_token(force=attempt == 1)
+        url = path if path.startswith("http") else inst + path
+        status, data = _http("GET", url, headers={"Authorization": "Bearer " + token,
+                                                    "Accept": "application/json"})
+        if status == 401 and attempt == 0:
+            continue
+        if status >= 400:
+            msg = data[0].get("message") if isinstance(data, list) and data else str(data)[:300]
+            raise SFError(msg, status)
+        return data
+
+
+def soql(q):
+    path = f"/services/data/v{API_VERSION}/query?q=" + urllib.parse.quote(q)
+    data = sf_get(path)
+    recs = list(data.get("records", []))
+    while not data.get("done", True) and data.get("nextRecordsUrl"):
+        data = sf_get(data["nextRecordsUrl"])
+        recs.extend(data.get("records", []))
+    return recs
+
+
+def soql_first_working(queries, warnings, label):
+    """Try queries from richest to simplest; keep the first that runs."""
+    last = None
+    for q in queries:
+        try:
+            return soql(q)
+        except SFError as e:
+            last = e
+            if e.status in (401,):
+                raise
+    warnings.append(f"{label}: {last}")
+    return []
+
+
+def case_describe():
+    if _state["describe"] is None:
+        d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Case/describe")
+        _state["describe"] = [
+            {"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]}
+            for f in d.get("fields", [])
+        ]
+    return _state["describe"]
+
+
+ID_RE = re.compile(r"\b(500[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?)\b")
+
+
+NUM_RE = re.compile(r"^\s*(?:case(?:\s*(?:number|no\.?|#))?\s*[:#]?\s*)?#?\s*(\d{1,10})\s*$", re.I)
+
+
+def resolve_case_id(ref):
+    """Accepts a Case link (Lightning, Classic, Console or support portal), a Case Id
+    (15 or 18 characters, starts with 500) or a Case Number (e.g. 00012345, 12345, "Case #00012345")."""
+    ref = (ref or "").strip()
+    if not ref:
+        raise SFError("Paste a Case link, Case Id (500…) or Case Number.", 400)
+    m = NUM_RE.match(ref)
+    if m:
+        raw = m.group(1)
+        variants = sorted({raw, raw.lstrip("0") or "0", raw.zfill(8)})
+        inlist = ",".join("'" + v + "'" for v in variants)
+        rows = soql(f"SELECT Id FROM Case WHERE CaseNumber IN ({inlist}) LIMIT 1")
+        if not rows:
+            raise SFError(f"No case with number {raw}, or the integration user can't see it.", 404)
+        return rows[0]["Id"]
+    m = ID_RE.search(ref)
+    if m:
+        return m.group(1)
+    if "://" in ref or "/" in ref:
+        raise SFError("That link has no Case Id in it (500…). Open the case and copy its address, or paste the Case Number.", 400)
+    raise SFError("Couldn't read that. Paste a Case link, Case Id (500…) or Case Number.", 400)
+
+
+def strip_attrs(o):
+    if isinstance(o, dict):
+        return {k: strip_attrs(v) for k, v in o.items() if k != "attributes"}
+    if isinstance(o, list):
+        return [strip_attrs(x) for x in o]
+    return o
+
+
+def fetch_case(ref):
+    warnings = []
+    cid = resolve_case_id(ref)
+    safe = re.sub(r"[^A-Za-z0-9]", "", cid)
+
+    # Every field on the record (custom ones included, for Jira/ARR/TAM/Due date)
+    rows = soql(f"SELECT FIELDS(ALL) FROM Case WHERE Id = '{safe}' LIMIT 1")
+    if not rows:
+        raise SFError("Case not found, or the integration user cannot see it.", 404)
+    case = strip_attrs(rows[0])
+
+    rel = soql_first_working([
+        f"SELECT Owner.Name, Owner.Email, Account.Name, Account.Owner.Name, Contact.Name, Contact.Email, CreatedBy.Name, "
+        f"Entitlement.Name, Entitlement.SlaProcess.Name, BusinessHours.Name FROM Case WHERE Id = '{safe}'",
+        f"SELECT Owner.Name, Account.Name, Account.Owner.Name, Contact.Name, Contact.Email, CreatedBy.Name FROM Case WHERE Id = '{safe}'",
+        f"SELECT Owner.Name, Account.Name, Contact.Name, Contact.Email, CreatedBy.Name FROM Case WHERE Id = '{safe}'",
+    ], warnings, "Related names")
+    related = strip_attrs(rel[0]) if rel else {}
+
+    milestones = soql_first_working([
+        "SELECT Id, MilestoneType.Name, StartDate, TargetDate, CompletionDate, IsCompleted, IsViolated, "
+        "TargetResponseInMins, TargetResponseInHrs, TargetResponseInDays, ElapsedTimeInMins, "
+        "ActualElapsedTimeInMins, StoppedTimeInMins, TimeRemainingInMins, TimeSinceTargetInMins, BusinessHoursId "
+        f"FROM CaseMilestone WHERE CaseId = '{safe}' ORDER BY StartDate",
+        "SELECT Id, MilestoneType.Name, StartDate, TargetDate, CompletionDate, IsCompleted, IsViolated, "
+        f"TargetResponseInMins FROM CaseMilestone WHERE CaseId = '{safe}' ORDER BY StartDate",
+    ], warnings, "Milestones")
+
+    history = soql_first_working([
+        "SELECT Id, Field, DataType, OldValue, NewValue, CreatedDate, CreatedBy.Name "
+        f"FROM CaseHistory WHERE CaseId = '{safe}' ORDER BY CreatedDate ASC, Id ASC",
+    ], warnings, "Case history")
+
+    emails = soql_first_working([
+        "SELECT Id, Incoming, MessageDate, FromName, FromAddress, ToAddress, CcAddress, Subject, Status, "
+        "HasAttachment, TextBody, HtmlBody "
+        f"FROM EmailMessage WHERE ParentId = '{safe}' ORDER BY MessageDate ASC",
+        "SELECT Id, Incoming, MessageDate, FromName, FromAddress, ToAddress, Subject, Status, TextBody "
+        f"FROM EmailMessage WHERE ParentId = '{safe}' ORDER BY MessageDate ASC",
+    ], warnings, "Emails")
+    emails = strip_attrs(emails)
+    for e in emails:
+        body = (e.pop("TextBody", None) or "").strip()
+        html = e.pop("HtmlBody", None) or ""
+        if not body and html:
+            body = html_to_text(html)
+        e["Body"] = body[:30000]
+        e["Clean"] = strip_quoted(body)[:12000]
+        e["Snippet"] = re.sub(r"\s+", " ", e["Clean"] or body)[:280]
+
+    # Titles of our people who wrote emails (e.g. "Customer Success Architect")
+    senders = sorted({(e.get("FromAddress") or "").lower() for e in emails if not e.get("Incoming") and e.get("FromAddress")})
+    users = []
+    if senders:
+        inlist = ",".join("'" + re.sub(r"[^A-Za-z0-9@._+-]", "", a) + "'" for a in senders[:100])
+        users = strip_attrs(soql_first_working([f"SELECT Name, Email, Title FROM User WHERE Email IN ({inlist})"], warnings, "Sender titles"))
+
+    # Account record (ARR, Tenant, TAM often live here)
+    account, account_fields = {}, []
+    acc_id = case.get("AccountId")
+    if acc_id:
+        acc_rows = soql_first_working([f"SELECT FIELDS(ALL) FROM Account WHERE Id = '{re.sub(r'[^A-Za-z0-9]', '', acc_id)}' LIMIT 1"], warnings, "Account")
+        if acc_rows:
+            account = strip_attrs(acc_rows[0])
+            try:
+                if _state["acc_describe"] is None:
+                    d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Account/describe")
+                    _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]} for f in d.get("fields", [])]
+                account_fields = [f for f in _state["acc_describe"] if f["name"] in account]
+            except SFError as ex:
+                warnings.append(f"Account field labels: {ex}")
+
+    # Files on the case and on its emails
+    ids = [safe] + [re.sub(r"[^A-Za-z0-9]", "", e["Id"]) for e in emails][:150]
+    attachments = strip_attrs(soql_first_working([
+        "SELECT ContentDocumentId, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension, "
+        "ContentDocument.ContentSize, ContentDocument.CreatedDate FROM ContentDocumentLink "
+        "WHERE LinkedEntityId IN (" + ",".join("'" + i + "'" for i in ids) + ")",
+    ], warnings, "Attachments"))
+
+    try:
+        fields = [f for f in case_describe() if f["name"] in case]
+    except SFError as e:
+        fields = []
+        warnings.append(f"Field labels: {e}")
+
+    data = {
+        "case": case,
+        "related": related,
+        "fields": fields,
+        "account": account,
+        "accountFields": account_fields,
+        "users": users,
+        "attachments": attachments,
+        "milestones": strip_attrs(milestones),
+        "history": strip_attrs(history),
+        "emails": emails,
+        "instanceUrl": _state["instance_url"],
+        "lightningUrl": (_state["instance_url"] or "").replace(".my.salesforce.com", ".lightning.force.com")
+        + f"/lightning/r/Case/{cid}/view",
+        "fetchedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "warnings": warnings,
+        "demo": False,
+    }
+    _state["cases"][cid] = data
+    data["ai"] = _state["ai_cache"].get(ai_fingerprint(data))
+    return data
+
+
+# ---------------------------------------------------------------- text helpers
+def html_to_text(html):
+    t = re.sub(r"(?is)<(script|style).*?</\1>", "", html)
+    t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>", "\n", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    for a, b in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'")):
+        t = t.replace(a, b)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
+
+
+_QUOTE_MARKERS = [
+    r"^\s*On .{0,300}?wrote:\s*$",
+    r"^\s*-{2,}\s*Original Message\s*-{2,}",
+    r"^\s*From:\s.+\n\s*(Sent|Date):\s",
+    r"^\s*_{8,}\s*$",
+    r"^\s*ref:_[A-Za-z0-9._:]+:ref\s*$",
+]
+
+
+def strip_quoted(body):
+    """Drop the quoted earlier thread that email clients append under a reply."""
+    if not body:
+        return ""
+    cut = len(body)
+    for pat in _QUOTE_MARKERS:
+        m = re.search(pat, body, re.M | re.S)
+        if m and m.start() > 0:
+            cut = min(cut, m.start())
+    text = body[:cut]
+    text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(">"))
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return text or body.strip()
+
+
+# ---------------------------------------------------------------- AI brief
+def ai_fingerprint(data):
+    em = data.get("emails") or []
+    last = em[-1]["MessageDate"] if em else ""
+    return f'{data["case"].get("Id")}|{len(em)}|{last}|{data["case"].get("Status")}'
+
+
+AI_PROMPT = """You are helping a support engineer at LambdaTest (TestMu AI) understand one customer support case.
+Read the case data and email thread below and reply with ONLY a JSON object, no prose, in this shape:
+{
+ "problem": "1-2 sentences: what the customer reported, in plain words",
+ "rootCause": "1-2 sentences on the cause if the thread establishes it; otherwise say it is not established yet",
+ "whereItStands": "1-2 sentences: latest state, who owes the next reply, and any commitment made",
+ "nextStep": "1 sentence: the single most useful next action for our team",
+ "sentiment": {"color": "green|yellow|red", "label": "2-4 words", "reasons": ["short reason", "..."]},
+ "closeSignal": true or false,
+ "closeSignalText": "if closeSignal, one sentence saying who agreed to close and when; else empty",
+ "messages": [{"id": "<email Id>", "color": "green|yellow|red"}]
+}
+Sentiment means how the CUSTOMER feels about the support experience right now:
+green = satisfied or neutral and cooperative; yellow = impatient, repeated follow-ups, mild frustration, or risk signals;
+red = angry, escalating, threatening churn, or blocked in production. Weigh recent customer messages most.
+"messages" must contain one entry per customer (incoming) email. Use only facts from the data. Write plain English."""
+
+
+def ai_brief(cid, force=False):
+    data = _state["cases"].get(cid)
+    if not data:
+        raise SFError("Load the case first.", 400)
+    fp = ai_fingerprint(data)
+    if not force and fp in _state["ai_cache"]:
+        return _state["ai_cache"][fp]
+    key, _src = load_ai_key()
+    if not key:
+        raise SFError("No Anthropic API key. Add ANTHROPIC_API_KEY in Settings, .env or the Keychain.", 400)
+    c = data["case"]
+    rel = data.get("related") or {}
+    lines = [
+        f"Case {c.get('CaseNumber')} | Subject: {c.get('Subject')}",
+        f"Status: {c.get('Status')} | Priority: {c.get('Priority')} | Origin: {c.get('Origin')} | Opened: {c.get('CreatedDate')}",
+        f"Account: {(rel.get('Account') or {}).get('Name')} | Contact: {(rel.get('Contact') or {}).get('Name')} | Owner: {(rel.get('Owner') or {}).get('Name')}",
+        "Milestones: " + "; ".join(
+            f"{(m.get('MilestoneType') or {}).get('Name')}: {'violated' if m.get('IsViolated') else 'met' if m.get('IsCompleted') else 'open'}"
+            for m in data.get("milestones") or []),
+        "", "EMAIL THREAD (oldest first):",
+    ]
+    budget, blocks = 90000, []
+    for e in reversed(data.get("emails") or []):  # newest first, so trimming drops the oldest
+        block = (f"--- Id {e['Id']} | {'CUSTOMER' if e.get('Incoming') else 'SUPPORT'} | {e.get('MessageDate')} | "
+                 f"{e.get('FromName') or e.get('FromAddress')}\n{(e.get('Clean') or e.get('Snippet') or '')[:4000]}")
+        if len(block) > budget:
+            break
+        budget -= len(block)
+        blocks.append(block)
+    prompt = "\n".join(lines + list(reversed(blocks)))
+    body = json.dumps({
+        "model": AI_MODEL, "max_tokens": 1500,
+        "system": AI_PROMPT,
+        "messages": [{"role": "user", "content": prompt}],
+    }).encode()
+    status, resp = _http("POST", "https://api.anthropic.com/v1/messages", body, {
+        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    if status != 200:
+        msg = (resp.get("error") or {}).get("message") if isinstance(resp, dict) else str(resp)[:200]
+        raise SFError(f"Claude API error ({status}): {msg}", 502)
+    text = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        out = json.loads(m.group(0) if m else text)
+    except Exception:
+        raise SFError("Claude returned something that isn't JSON. Try Regenerate.", 502)
+    out["model"] = AI_MODEL
+    out["generatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    out["customerEmails"] = sum(1 for e in data.get("emails") or [] if e.get("Incoming"))
+    _state["ai_cache"][fp] = out
+    return out
+
+
+# ---------------------------------------------------------------- http server
+class Handler(BaseHTTPRequestHandler):
+    server_version = "CaseSLADashboard/1.0"
+
+    def log_message(self, fmt, *args):  # keep the console quiet; never log bodies
+        sys.stderr.write("%s %s\n" % (self.command, self.path.split("?")[0]))
+
+    def _send(self, status, obj=None, ctype="application/json", raw=None):
+        body = raw if raw is not None else json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _local_only(self):
+        # Refuse cross-site calls: only the dashboard page itself may call the API.
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        if origin and urllib.parse.urlparse(origin).netloc != host:
+            self._send(403, {"error": "Cross-origin request refused."})
+            return False
+        return True
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/__app":
+            return self._send(200, {"app": APP_ID})
+        if u.path in ("/", "/index.html"):
+            self.send_response(302)
+            self.send_header("Location", BASE)
+            self.end_headers()
+            return
+        if u.path in (BASE, BASE + "/", BASE + "/index.html"):
+            return self._send(200, raw=(HERE / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
+        if not self._local_only():
+            return
+        if u.path == BASE + "/api/status":
+            creds, source = (None, "demo data") if DEMO else load_creds()
+            return self._send(200, {
+                "demo": DEMO,
+                "configured": DEMO or bool(creds),
+                "source": source,
+                "domain": normalise_domain(creds["SF_DOMAIN_URL"]) if creds else None,
+                "keychainAvailable": sys.platform == "darwin",
+                "aiConfigured": DEMO or bool(load_ai_key()[0]),
+                "aiSource": "demo data" if DEMO else load_ai_key()[1],
+                "aiModel": AI_MODEL,
+            })
+        if u.path == BASE + "/api/case":
+            ref = urllib.parse.parse_qs(u.query).get("ref", [""])[0]
+            try:
+                if DEMO:
+                    data = json.loads((HERE / "demo_case.json").read_text())
+                    data["demo"] = True
+                    data["ai"] = None
+                    return self._send(200, data)
+                return self._send(200, fetch_case(ref))
+            except SFError as e:
+                return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
+            except Exception as e:  # pragma: no cover
+                return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+        self._send(404, {"error": "Not found"})
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        if not self._local_only():
+            return
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._send(400, {"error": "Bad JSON"})
+
+        if u.path == BASE + "/api/credentials":
+            creds = {
+                "SF_CLIENT_ID": (body.get("clientId") or "").strip(),
+                "SF_CLIENT_SECRET": (body.get("clientSecret") or "").strip(),
+                "SF_DOMAIN_URL": normalise_domain(body.get("domainUrl")),
+            }
+            if not _complete(creds):
+                return self._send(400, {"error": "All three values are needed."})
+            with _lock:
+                prev = (_state["creds"], _state["source"], _state["token"], _state["instance_url"])
+                _state.update(creds=creds, source="entered in dashboard (memory only)",
+                              token=None, instance_url=None, describe=None)
+            try:
+                get_token(force=True)
+            except SFError as e:
+                with _lock:
+                    _state["creds"], _state["source"], _state["token"], _state["instance_url"] = prev
+                return self._send(401, {"error": str(e)})
+            saved = False
+            if body.get("saveToKeychain"):
+                try:
+                    for k in KEYS:
+                        _write_keychain(k, creds[k])
+                    saved = True
+                    _state["source"] = "entered in dashboard, saved to macOS Keychain"
+                except RuntimeError as e:
+                    return self._send(200, {"ok": True, "keychain": False, "warning": str(e)})
+            return self._send(200, {"ok": True, "keychain": saved})
+
+        if u.path == BASE + "/api/ai-key":
+            key = (body.get("apiKey") or "").strip()
+            if not key:
+                return self._send(400, {"error": "Paste the key first."})
+            _state["ai_key"] = key
+            saved = False
+            if body.get("saveToKeychain"):
+                try:
+                    _write_keychain("ANTHROPIC_API_KEY", key)
+                    saved = True
+                except RuntimeError as e:
+                    return self._send(200, {"ok": True, "keychain": False, "warning": str(e)})
+            return self._send(200, {"ok": True, "keychain": saved})
+
+        if u.path == BASE + "/api/ai":
+            try:
+                if DEMO:
+                    demo = json.loads((HERE / "demo_case.json").read_text()).get("aiDemo")
+                    return self._send(200, demo)
+                cid = re.sub(r"[^A-Za-z0-9]", "", body.get("caseId") or "")
+                return self._send(200, ai_brief(cid, bool(body.get("force"))))
+            except SFError as e:
+                return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
+
+        if u.path == BASE + "/api/forget":
+            with _lock:
+                _state.update(creds=None, source=None, token=None, instance_url=None, describe=None,
+                              acc_describe=None, ai_key=None, cases={}, ai_cache={})
+            return self._send(200, {"ok": True})
+
+        self._send(404, {"error": "Not found"})
+
+
+def main():
+    global DEMO
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("SF_SLA_PORT") or 8767))
+    ap.add_argument("--demo", action="store_true", help="serve sample data, no Salesforce calls")
+    a = ap.parse_args()
+    DEMO = a.demo
+    url = f"http://127.0.0.1:{a.port}{BASE}"
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    except OSError:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{a.port}/__app", timeout=3) as r:
+                if json.loads(r.read()).get("app") == APP_ID:
+                    print("Already running: " + url)
+                    webbrowser.open(url)
+                    return
+        except Exception:
+            pass
+        print(f"Port {a.port} is busy (another program or dashboard is using it).\n"
+              f"Start this one on another port:  python3 server.py --port 8768\n"
+              f"(8765 = L3 local, 8766 = L3 token, 8767 = SF SLA)")
+        sys.exit(1)
+    print("Case SLA Dashboard" + ("  (demo data)" if DEMO else "") + f"\n  {url}\nKeep this window open. Ctrl+C to stop.")
+    if not os.environ.get("SF_SLA_NO_BROWSER"):
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
