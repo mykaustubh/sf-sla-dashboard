@@ -108,7 +108,7 @@ The server uses the first of these places that has all three Salesforce values. 
 
 - **Tiles** for $200K+ customers, all active tickets, Escalated and ACR (awaiting customer). Click a tile to list its accounts.
 - **Donut chart** of active (not closed) tickets by the account's ARR band: **$200K+**, **$100K–200K**, **$50K–100K**, **below $50K** and **No ARR**. Change the thresholds in Settings.
-- Click a slice or band to see its **accounts**, each with ARR, active ticket count and a count per status (for example `5 Open · 3 In progress · 6 Escalated · 2 ACR`). Filter or sort by ARR, tickets or name.
+- Click a slice, band, tile or status chip to filter the **Accounts** list right under Status mix. Filters stay on the same page. The active filter is highlighted on the chart, legend, tiles and chips, and shown as removable chips (✕). An ARR band and a status can be combined. Each account shows its ARR, active ticket count and a count per status (for example `5 Open · 3 In progress · 6 Escalated · 2 ACR`), with matching statuses first. You can filter by name and sort by ARR, tickets or name. $200K+ is selected when the page opens.
 - Click a **status count**, or an account name, to see that account's **tickets** in an inbox-style list. Switch between Active and Incl. closed.
 - Click a **ticket** to open it in the **reading pane** on the right, like Gmail. Use **j / k** for the next or previous ticket, **Esc** to close, and **⤢ Full width** to hide the list.
 - **Search by account name** in the top box (for example `kriya`), then pick an account and a ticket. Case numbers, links and Ids in the same box open the case directly.

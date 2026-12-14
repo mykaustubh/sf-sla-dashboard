@@ -285,6 +285,25 @@ a.btn{text-decoration:none;display:inline-block}
 .acc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .acc-badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0176d3,#032d60)}
 .nav-warn{margin-bottom:12px}
+.tile.sel{border-color:var(--brand);box-shadow:inset 0 0 0 2px var(--brand),0 6px 18px rgba(1,68,134,.12);background:linear-gradient(180deg,var(--brand-soft),var(--surface-1))}
+.donut.has-sel .slice:not(.sel){opacity:.3}
+.donut .slice.sel{transform:scale(1.05)}
+.donut .slice.sel path{stroke:var(--brand-ink);stroke-width:2.5}
+.legend-t tr.row.sel td{background:var(--brand-soft);box-shadow:inset 0 2px 0 var(--brand),inset 0 -2px 0 var(--brand)}
+.legend-t tr.row.sel td:first-child{box-shadow:inset 2px 2px 0 var(--brand),inset 0 -2px 0 var(--brand)}
+.legend-t tr.row.sel td:last-child{box-shadow:inset -2px 2px 0 var(--brand),inset 0 -2px 0 var(--brand)}
+.selmark{font-size:10.5px;font-weight:800;color:#fff;background:var(--brand);border-radius:999px;padding:1px 8px;margin-left:4px;letter-spacing:.2px}
+.stc.dim{opacity:.45}
+.filtered{margin-top:14px;border:2px solid var(--brand);box-shadow:0 8px 24px rgba(1,68,134,.08)}
+.fhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 16px 12px}
+.fhead .sp{flex:1}
+.ftitle{font-weight:750;font-size:15px;margin-right:4px}
+.fchip{display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:700}
+.fchip .sq{border:1.5px solid #fff}
+.fchip button{border:0;background:rgba(255,255,255,.22);color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;line-height:20px;padding:0;cursor:pointer}
+.fchip button:hover{background:rgba(255,255,255,.4)}
+.fchip.st-esc{background:#ba0517}.fchip.st-acr{background:#a96404}.fchip.st-prog{background:#0176d3}.fchip.st-open{background:#3e3e3c}.fchip.st-hold{background:#747474}.fchip.st-call{background:#6a4ce2}
+.fchip.all{background:var(--surface-2);color:var(--text-secondary);border:1px solid var(--border);padding-right:12px}
 @media (max-width:1100px){.cols{grid-template-columns:1fr}.brief-grid{grid-template-columns:1fr}.msg-row{max-width:100%}}
 </style>
 </head>
@@ -1171,6 +1190,7 @@ function bindBrief(M){
 const DEFAULT_BANDS = [200000, 100000, 50000];
 const BAND_COLORS = ["#0b3a75", "#1f6fd1", "#5a9ae6", "#a6c8f2", "#c9c9c9"];   // ordered high → low ARR, grey = no ARR
 let OV = null, NAV = {level: "home"}, OPEN_CASE = null, CASES = null;
+const HOME = {band: 0, stf: null, filter: "", sort: "arr"};  // filter shown under Status mix; $200K+ selected at start
 const SHORT = {"Awaiting For Customer": "ACR", "Awaiting Customer Response": "ACR", "Awaiting Customer": "ACR",
   "Customer Call Scheduled": "Call scheduled", "In-Progress": "In progress"};
 const shortSt = st => SHORT[st] || st;
@@ -1267,31 +1287,62 @@ function homeHtml(){
   const esc_ = OV.statuses.filter(s => stClass(s) === "st-esc").reduce((s, st) => s + tot(st), 0);
   const acr = OV.statuses.filter(s => stClass(s) === "st-acr").reduce((s, st) => s + tot(st), 0);
   const hi = stats[0];
+  const selBand = HOME.band, stf = HOME.stf;
+  const stfOn = (kind, key) => stf && stf.kind === kind && stf.key === key;
   return `
     <div class="h1">Open tickets by customer ARR</div>
     <div class="hsub">${total.toLocaleString()} active tickets across ${acc.length} accounts · ARR from <b>${esc(OV.arrField ? OV.arrField.label : "—")}</b>
       · updated ${ago(OV.generatedAt)} ago <button class="btn sm" id="ovRefresh">↻ Refresh</button></div>
     <div class="tiles">
-      <button class="tile" data-band="0"><div class="k">${esc(hi.label)} customers</div><div class="v">${hi.tickets}</div><div class="s">tickets · ${hi.accounts} accounts</div></button>
-      <button class="tile" data-tile="all"><div class="k">All active tickets</div><div class="v">${total}</div><div class="s">${acc.length} accounts</div></button>
-      <button class="tile" data-tile="esc"><div class="k">Escalated</div><div class="v" style="color:var(--bad-ink)">${esc_}</div><div class="s">${total ? Math.round(esc_/total*100) : 0}% of active</div></button>
-      <button class="tile" data-tile="acr"><div class="k">Awaiting customer (ACR)</div><div class="v" style="color:var(--warn-ink)">${acr}</div><div class="s">ball with the customer</div></button>
+      <button class="tile ${selBand === 0 ? "sel" : ""}" data-band="0"><div class="k">${esc(hi.label)} customers</div><div class="v">${hi.tickets}</div><div class="s">tickets · ${hi.accounts} accounts</div></button>
+      <button class="tile ${selBand == null && !stf ? "sel" : ""}" data-tile="all"><div class="k">All active tickets</div><div class="v">${total}</div><div class="s">${acc.length} accounts</div></button>
+      <button class="tile ${stfOn("class", "st-esc") ? "sel" : ""}" data-tile="st-esc"><div class="k">Escalated</div><div class="v" style="color:var(--bad-ink)">${esc_}</div><div class="s">${total ? Math.round(esc_/total*100) : 0}% of active</div></button>
+      <button class="tile ${stfOn("class", "st-acr") ? "sel" : ""}" data-tile="st-acr"><div class="k">Awaiting customer (ACR)</div><div class="v" style="color:var(--warn-ink)">${acr}</div><div class="s">ball with the customer</div></button>
     </div>
     <div class="card donut-card">
-      <div class="donut" id="donut">${donutSvg(stats, total)}</div>
+      <div class="donut ${selBand != null ? "has-sel" : ""}" id="donut">${donutSvg(stats, total)}</div>
       <div>
         <table class="legend-t"><thead><tr><th>ARR band</th><th style="text-align:right">Tickets</th><th style="text-align:right">Accounts</th><th style="width:30%">Share</th></tr></thead>
-        <tbody>${stats.map(b => `<tr class="row" data-band="${b.idx}">
-          <td><span class="band"><span class="sq" style="background:${b.color}"></span>${esc(b.label)}</span></td>
+        <tbody>${stats.map(b => `<tr class="row ${selBand === b.idx ? "sel" : ""}" data-band="${b.idx}">
+          <td><span class="band"><span class="sq" style="background:${b.color}"></span>${esc(b.label)}${selBand === b.idx ? `<span class="selmark">Selected</span>` : ""}</span></td>
           <td style="text-align:right;font-weight:750">${b.tickets}</td><td style="text-align:right">${b.accounts}</td>
           <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${total ? b.tickets/total*100 : 0}%;background:${b.color}"></i></div><span class="small muted" style="width:34px;text-align:right">${total ? Math.round(b.tickets/total*100) : 0}%</span></div></td></tr>`).join("")}</tbody></table>
-        <div class="small muted" style="margin-top:6px">Click a slice or a band to see its accounts.</div>
+        <div class="small muted" style="margin-top:6px">Click a slice, band, tile or status to filter the accounts below. Click it again to clear.</div>
       </div>
     </div>
     <div class="card pad" style="margin-top:14px">
       <div style="font-weight:700;margin-bottom:10px">Status mix (all active tickets)</div>
-      <div class="stchips">${OV.statuses.map(st => `<span class="stc ${stClass(st)}" title="${esc(st)}"><b>${tot(st)}</b>${esc(shortSt(st))}</span>`).join("")}</div>
-    </div>`;
+      <div class="stchips">${OV.statuses.map(st => `<button class="stc ${stClass(st)} ${stfOn("status", st) ? "on" : ""}" data-stf="${esc(st)}" title="Filter accounts with ${esc(st)} tickets"><b>${tot(st)}</b>${esc(shortSt(st))}</button>`).join("")}</div>
+    </div>
+    ${filteredHtml(B)}`;
+}
+
+function stMatch(st){
+  const f = HOME.stf;
+  if (!f) return true;
+  return f.kind === "status" ? st === f.key : stClass(st) === f.key;
+}
+function filteredHtml(B){
+  const band = HOME.band != null ? B[HOME.band] : null;
+  const f = HOME.stf;
+  let list = OV.accounts.map(a => ({a, n: Object.entries(a.byStatus).filter(([st]) => stMatch(st)).reduce((s, [, n]) => s + n, 0)}))
+    .filter(x => (!band || inBand(x.a, band)) && (!f || x.n > 0));
+  if (HOME.filter) list = list.filter(x => x.a.name.toLowerCase().includes(HOME.filter.toLowerCase()));
+  const sort = HOME.sort;
+  list.sort(sort === "arr" ? (x, y) => (y.a.arr || 0) - (x.a.arr || 0) || y.n - x.n
+    : sort === "tickets" ? (x, y) => y.n - x.n || (y.a.arr || 0) - (x.a.arr || 0) : (x, y) => x.a.name.localeCompare(y.a.name));
+  const tickets = list.reduce((s, x) => s + x.n, 0);
+  const fLabel = f ? (f.kind === "status" ? shortSt(f.key) : {"st-esc": "Escalated", "st-acr": "Awaiting customer (ACR)"}[f.key]) : "";
+  const chips = [
+    band ? `<span class="fchip"><span class="sq" style="background:${band.color}"></span>ARR ${esc(band.label)}<button data-clear="band" title="Clear">✕</button></span>` : "",
+    f ? `<span class="fchip ${f.kind === "status" ? stClass(f.key) : f.key}">Status: ${esc(fLabel)}<button data-clear="stf" title="Clear">✕</button></span>` : "",
+  ].join("") || `<span class="fchip all">All accounts</span>`;
+  return `<div class="card filtered" id="filtered">
+    <div class="fhead"><span class="ftitle">Accounts</span>${chips}<span class="sp"></span><span class="small muted">${list.length} accounts · ${tickets} ${f ? "matching" : "active"} tickets</span></div>
+    <div class="toolbar" style="padding:0 16px"><input id="homeFilter" placeholder="Filter by account name…" value="${esc(HOME.filter)}">
+      <span class="seg2">${[["arr","ARR"],["tickets","Tickets"],["name","Name"]].map(([k,l]) => `<button data-hsort="${k}" class="${sort===k?"on":""}">${l}</button>`).join("")}</span></div>
+    <div class="acc-list" style="padding:0 16px 16px">${list.map(x => accRowHtml(x.a, {match: f ? stMatch : null, n: x.n})).join("") || `<div class="empty" style="padding:24px">No accounts match this filter.</div>`}</div>
+  </div>`;
 }
 
 function donutSvg(stats, total){
@@ -1310,7 +1361,7 @@ function donutSvg(stats, total){
       d = `M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z`;
     }
     const mid = (a0 + a1) / 2, [lx, ly] = pt((R + r) / 2, mid);
-    paths += `<g class="slice" data-band="${s.idx}" data-tip="${esc(s.label)}|${s.tickets} tickets · ${s.accounts} accounts · ${Math.round(frac*100)}%">
+    paths += `<g class="slice ${HOME.band === s.idx ? "sel" : ""}" data-band="${s.idx}" data-tip="${esc(s.label)}|${s.tickets} tickets · ${s.accounts} accounts · ${Math.round(frac*100)}%">
       <path d="${d}" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2" fill-rule="evenodd"/>
       ${frac >= .06 ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${s.idx >= 2 ? "#0b2545" : "#fff"}" pointer-events="none">${Math.round(frac*100)}%</text>` : ""}</g>`;
     a0 = a1;
@@ -1321,12 +1372,12 @@ function donutSvg(stats, total){
 }
 
 function accRowHtml(a, opts = {}){
-  const sts = Object.entries(a.byStatus || {}).sort((x, y) => y[1] - x[1]);
+  const sts = Object.entries(a.byStatus || {}).sort((x, y) => (opts.match ? (opts.match(y[0]) - opts.match(x[0])) : 0) || y[1] - x[1]);
   return `<div class="acc">
     <button class="nm" data-acc="${esc(a.id)}">${esc(a.name)}</button>
     <span class="arr" title="${esc(money(a.arr, false))}">${a.arr != null ? "ARR " + money(a.arr) : "No ARR"}</span>
-    <button class="tot" data-acc="${esc(a.id)}" title="All active tickets">${a.total}<small>active</small></button>
-    <div class="stchips">${sts.map(([st, n]) => `<button class="stc ${stClass(st)}" data-acc="${esc(a.id)}" data-st="${esc(st)}" title="${esc(st)}"><b>${n}</b>${esc(shortSt(st))}</button>`).join("") || `<span class="small muted">No active tickets</span>`}</div>
+    <button class="tot" data-acc="${esc(a.id)}" title="All active tickets">${opts.match ? `${opts.n}<small>of ${a.total} active</small>` : `${a.total}<small>active</small>`}</button>
+    <div class="stchips">${sts.map(([st, n]) => `<button class="stc ${stClass(st)} ${opts.match ? (opts.match(st) ? "on" : "dim") : ""}" data-acc="${esc(a.id)}" data-st="${esc(st)}" title="${esc(st)}"><b>${n}</b>${esc(shortSt(st))}</button>`).join("") || `<span class="small muted">No active tickets</span>`}</div>
   </div>`;
 }
 
@@ -1390,24 +1441,34 @@ function bindNav(){
   const nav = $("#nav");
   nav.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
     const t = b.dataset.nav;
-    if (t === "home") NAV = {level: "home"};
+    if (t === "home"){ NAV = {level: "home"}; renderNav(); if (HOME.scroll) $("#nav").scrollTop = HOME.scroll; return; }
     else if (t === "band") NAV = {level: "band", band: NAV.band};
     else if (t === "search") return searchAccounts(NAV.q);
     else if (t === "tile") NAV = {level: "band", tile: NAV.tile};
     renderNav();
   });
-  nav.querySelectorAll("[data-band]").forEach(el => el.onclick = () => { NAV = {level: "band", band: +el.dataset.band}; renderNav(); nav.scrollTop = 0; });
+  const toList = () => { renderNav(); const f = $("#filtered"); if (f) f.scrollIntoView({behavior: "smooth", block: "nearest"}); };
+  nav.querySelectorAll("[data-band]").forEach(el => el.onclick = () => { const i = +el.dataset.band; HOME.band = HOME.band === i ? null : i; toList(); });
   nav.querySelectorAll("[data-tile]").forEach(el => el.onclick = () => {
-    // all / escalated / ACR → accounts across all bands, biggest first
-    NAV = {level: "band", band: null, tile: el.dataset.tile}; renderTile(el.dataset.tile);
+    const t = el.dataset.tile;
+    if (t === "all"){ HOME.band = null; HOME.stf = null; }
+    else HOME.stf = HOME.stf && HOME.stf.key === t ? null : {kind: "class", key: t};
+    toList();
   });
+  nav.querySelectorAll("[data-stf]").forEach(el => el.onclick = () => {
+    const st = el.dataset.stf; HOME.stf = HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st ? null : {kind: "status", key: st}; toList();
+  });
+  nav.querySelectorAll("[data-clear]").forEach(el => el.onclick = () => { HOME[el.dataset.clear] = null; renderNav(); });
+  nav.querySelectorAll("[data-hsort]").forEach(b => b.onclick = () => { HOME.sort = b.dataset.hsort; renderNav(); });
+  const hf = $("#homeFilter"); if (hf) hf.oninput = () => { HOME.filter = hf.value; const pos = hf.selectionStart; const top = $("#nav").scrollTop; renderNav(); $("#nav").scrollTop = top; const n = $("#homeFilter"); n.focus({preventScroll: true}); n.setSelectionRange(pos, pos); };
   const rf = $("#ovRefresh"); if (rf) rf.onclick = () => loadOverview(true);
   const bf = $("#bandFilter"); if (bf) bf.oninput = () => { NAV.filter = bf.value; const pos = bf.selectionStart; renderNav(); const n = $("#bandFilter"); n.focus(); n.setSelectionRange(pos, pos); };
   nav.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { NAV.sort = b.dataset.sort; renderNav(); });
   nav.querySelectorAll(".acc [data-acc]").forEach(b => b.onclick = () => {
     const a = findAcc(b.dataset.acc); if (!a) return;
-    const band = NAV.band, q = NAV.q, tile = NAV.tile, from = NAV.level === "search" ? "search" : NAV.from;
-    NAV = {level: "account", band, q, tile, from};
+    const q = NAV.q, from = NAV.level === "search" ? "search" : "home";
+    HOME.scroll = NAV.level === "home" ? $("#nav").scrollTop : HOME.scroll;
+    NAV = {level: "account", q, from};
     openAccount(a, b.dataset.st || "", from);
   });
   if (NAV.level === "account"){
