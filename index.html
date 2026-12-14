@@ -300,6 +300,14 @@ a.btn{text-decoration:none;display:inline-block}
 .acc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .acc-badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0176d3,#032d60)}
 .nav-warn{margin-bottom:12px}
+.notes{padding:12px 16px 14px;border-top:1px solid var(--border);font-size:13px;line-height:1.5}
+.notes-h{color:var(--text-secondary);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
+.notes p{margin:0 0 8px}
+.nsec{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px}
+.nsec-h{font-weight:750;margin-bottom:4px;color:var(--text-primary)}
+.notes ul{margin:0;padding-left:18px}
+.notes li{margin:3px 0;overflow-wrap:anywhere}
+.notes a{color:var(--brand)}
 .fbar{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:flex-start;padding:14px 18px 16px;margin-bottom:18px;position:sticky;top:-18px;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.04)}
 .fbar.compact{padding:10px 14px 12px;gap:10px 18px}
 .fgroup{display:grid;gap:6px}
@@ -1148,7 +1156,12 @@ function customerHtml(M){
   const link = (id, txt) => id && base && base !== "#" ? `<a href="${esc(base)}/lightning/r/${esc(id)}/view" target="_blank" rel="noopener">${esc(txt)}</a>` : esc(txt);
   const arr = pickField(d.fields, M.c, /\bARR\b/) || pickField(af, acc, /\bARR\b/) || pickField(af, acc, /annual recurring revenue/i);
   const tenant = pickField(d.fields, M.c, /tenant/i) || pickField(af, acc, /tenant/i);
-  const tam = pickField(d.fields, M.c, /\bTAM\b/) || pickField(af, acc, /\bTAM\b/);
+  // TAM: a short value (a name) is a normal row; long text fields (TAM notes) get their own readable block
+  const tamAll = [...(d.fields || []).map(f => ({f, rec: M.c})), ...af.map(f => ({f, rec: acc}))]
+    .filter(({f, rec}) => /\bTAM\b/.test(f.label) && rec[f.name] != null && rec[f.name] !== "" && !isSfId(rec[f.name]))
+    .map(({f, rec}) => ({label: f.label, value: String(rec[f.name]), long: f.type === "textarea" || String(rec[f.name]).length > 60}));
+  const tam = tamAll.find(t => !t.long);
+  const tamNotes = tamAll.filter(t => t.long);
   const contactEmail = rel.Contact && rel.Contact.Email ? rel.Contact.Email.toLowerCase() : "";
   const others = new Map();
   M.emails.forEach(e => {
@@ -1166,7 +1179,37 @@ function customerHtml(M){
     ${row("Also on the thread", [...others.keys()].map(a => `<span title="${esc(a)}">${esc(nameOf(a))}</span>`).join("<br>"))}
     ${row("Account owner", rel.Account && rel.Account.Owner ? esc(rel.Account.Owner.Name) : "")}
     ${row(esc(tam ? tam.label : "TAM owner"), tam ? esc(tam.value) : "")}
+    ${tamNotes.map(t => notesHtml(t.label, t.value)).join("")}
   </div>`;
+}
+
+// Turn free-text account notes ("Teams: BFL: -- Decision Maker: X (mail) -- ...") into sections and bullet points
+function notesHtml(label, text){
+  const linkify = t => esc(t)
+    .replace(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, '<a href="mailto:$1">$1</a>')
+    .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const item = t => {
+    const m = t.match(/^([A-Z][A-Za-z /&-]{1,30}):\s*(.+)$/s);        // "Decision Maker: Abhijeet …"
+    return `<li>${m ? `<b>${esc(m[1])}:</b> ${linkify(m[2])}` : linkify(t)}</li>`;
+  };
+  const parts = String(text).replace(/\r/g, "").split(/\s*(?:--+|\n\s*[-•*]\s+|\n+)\s*/).map(x => x.trim()).filter(Boolean);
+  const intro = [], secs = [];
+  let cur = null;
+  const push = t => { if (!t) return; if (cur) cur.items.push(t); else intro.push(t); };
+  parts.forEach(p => {
+    // a part that ends with "Name:" starts a new section; text before it belongs to the previous one
+    const m = p.match(/^(.*?)(?:^|[.:]\s+)([A-Z][^.:]{1,40}):$/s);
+    if (m){
+      let lead = m[1].trim();
+      if (p.startsWith(m[2])) lead = "";
+      if (lead && !/[.:]$/.test(lead)) lead += p.charAt(m[1].length) === ":" ? ":" : ".";
+      push(lead);
+      cur = {h: m[2].trim(), items: []}; secs.push(cur);
+    } else push(p);
+  });
+  const body = (intro.length ? `<p>${intro.map(linkify).join(" ")}</p>` : "")
+    + secs.map(s => `<div class="nsec"><div class="nsec-h">${esc(s.h)}</div>${s.items.length ? `<ul>${s.items.map(item).join("")}</ul>` : ""}</div>`).join("");
+  return `<div class="notes"><div class="notes-h">${esc(label)}</div>${body || `<p>${linkify(text)}</p>`}</div>`;
 }
 
 function classificationHtml(M){

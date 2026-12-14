@@ -709,7 +709,8 @@
   "Id": "001DEMO0000000AAA",
   "Name": "Northwind Labs",
   "Tenant_Name__c": "NORTHWIND LABS (100001)",
-  "ARR__c": 156000
+  "ARR__c": 156000,
+  "Account_Details_TAM__c": "There are two major Teams: Payments: -- Decision Maker: Dana Reyes (dana.reyes@northwind.example) -- Champion: Omar Haddad (omar.haddad@northwind.example) -- Main team that can unblock dev or security blockers. -- Their runs must stay green and stable. Mobile Platform: -- Champions: Lena and Theo -- Decision Maker: Recently changed. Will update. -- Mostly use private devices, older Android models. Keep them stable."
  },
  "accountFields": [
   {
@@ -722,6 +723,12 @@
    "name": "ARR__c",
    "label": "ARR",
    "type": "currency",
+   "custom": true
+  },
+  {
+   "name": "Account_Details_TAM__c",
+   "label": "Account Details - TAM",
+   "type": "textarea",
    "custom": true
   }
  ],
