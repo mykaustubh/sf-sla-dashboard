@@ -44,6 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
+VERSION = "2026.12.14-overview"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -735,7 +736,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         if u.path == "/__app":
-            return self._send(200, {"app": APP_ID})
+            return self._send(200, {"app": APP_ID, "version": VERSION})
         if u.path in ("/", "/index.html"):
             self.send_response(302)
             self.send_header("Location", BASE)
@@ -749,6 +750,7 @@ class Handler(BaseHTTPRequestHandler):
             creds, source = (None, "demo data") if DEMO else load_creds()
             return self._send(200, {
                 "demo": DEMO,
+                "version": VERSION,
                 "configured": DEMO or bool(creds),
                 "source": source,
                 "domain": normalise_domain(creds["SF_DOMAIN_URL"]) if creds else None,
@@ -963,7 +965,12 @@ def main():
     except OSError:
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{a.port}/__app", timeout=3) as r:
-                if json.loads(r.read()).get("app") == APP_ID:
+                info = json.loads(r.read())
+                if info.get("app") == APP_ID and info.get("version") != VERSION:
+                    print(f"An older copy of this dashboard is still running on port {a.port}.\n"
+                          f"Stop it, then start again:  lsof -ti tcp:{a.port} | xargs kill && python3 server.py")
+                    sys.exit(1)
+                if info.get("app") == APP_ID:
                     print("Already running: " + url)
                     webbrowser.open(url)
                     return

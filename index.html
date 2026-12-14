@@ -347,6 +347,7 @@ a.btn{text-decoration:none;display:inline-block}
 
 <script>
 "use strict";
+const PAGE_VERSION = "2026.12.14-overview";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -1464,6 +1465,11 @@ document.addEventListener("keydown", e => {
   const qp = new URLSearchParams(location.search).get("case");
   try{ await refreshStatus(); }catch(e){
     $("#app").innerHTML = `<div class="banner bad">The local server isn't answering (${esc(e.message)}). Start it with <code>python3 server.py</code>.</div>`; return;
+  }
+  if (STATUS.version !== PAGE_VERSION){
+    $("#nav").innerHTML = `<div class="banner warn"><b>The server is an older version than this page.</b> Restart it: press Ctrl+C in its Terminal window and start it again
+      (or run <code>lsof -ti tcp:${location.port} | xargs kill</code>, then <code>python3 server.py</code>).</div>`;
+    return;
   }
   if (!STATUS.configured){ openSettings(); $("#nav").innerHTML = `<div class="card empty">Connect Salesforce in Settings to see the overview.</div>`; return; }
   loadOverview();
