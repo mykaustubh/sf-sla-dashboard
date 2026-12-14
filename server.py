@@ -57,6 +57,7 @@ _state = {
     "ai_key": None,         # Anthropic key entered in the dashboard (memory only)
     "cases": {},            # last fetched data per case id (memory only, for the AI brief)
     "ai_cache": {},         # AI brief per case id + thread fingerprint (memory only)
+    "files": set(),         # file ids that loaded cases reference (only these are served)
 }
 AI_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 DEMO = False
@@ -324,9 +325,10 @@ def fetch_case(ref):
     for e in emails:
         body = (e.pop("TextBody", None) or "").strip()
         html = e.pop("HtmlBody", None) or ""
-        if not body and html:
-            body = html_to_text(html)
-        e["Body"] = body[:30000]
+        if html and (not body or "\n" not in body):
+            body = html_to_text(html) or body   # plain text without line breaks reads badly
+        e["Body"] = body[:60000]
+        e["Html"] = rewrite_file_links(html[:600000]) if html else ""
         e["Clean"] = strip_quoted(body)[:12000]
         e["Snippet"] = re.sub(r"\s+", " ", e["Clean"] or body)[:280]
 
@@ -356,9 +358,35 @@ def fetch_case(ref):
     ids = [safe] + [re.sub(r"[^A-Za-z0-9]", "", e["Id"]) for e in emails][:150]
     attachments = strip_attrs(soql_first_working([
         "SELECT ContentDocumentId, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension, "
+        "ContentDocument.FileType, ContentDocument.ContentSize, ContentDocument.CreatedDate, "
+        "ContentDocument.LatestPublishedVersionId FROM ContentDocumentLink "
+        "WHERE LinkedEntityId IN (" + ",".join("'" + i + "'" for i in ids) + ")",
+        "SELECT ContentDocumentId, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension, "
         "ContentDocument.ContentSize, ContentDocument.CreatedDate FROM ContentDocumentLink "
         "WHERE LinkedEntityId IN (" + ",".join("'" + i + "'" for i in ids) + ")",
     ], warnings, "Attachments"))
+    # Older orgs keep email attachments in the Attachment object instead of Files
+    legacy = strip_attrs(soql_first_working([
+        "SELECT Id, Name, ContentType, BodyLength, ParentId, CreatedDate FROM Attachment "
+        "WHERE ParentId IN (" + ",".join("'" + i + "'" for i in ids) + ")",
+    ], warnings, "Email attachments (legacy)"))
+    for a in legacy:
+        name = a.get("Name") or "file"
+        attachments.append({
+            "ContentDocumentId": a["Id"], "LinkedEntityId": a.get("ParentId"), "Legacy": True,
+            "ContentDocument": {"Title": name.rsplit(".", 1)[0], "FileExtension": name.rsplit(".", 1)[-1] if "." in name else "",
+                                "ContentSize": a.get("BodyLength"), "CreatedDate": a.get("CreatedDate"),
+                                "ContentType": a.get("ContentType")}})
+    # Remember which files this page may fetch through /api/file
+    allowed = set()
+    for a in attachments:
+        allowed.add(a.get("ContentDocumentId"))
+        v = (a.get("ContentDocument") or {}).get("LatestPublishedVersionId")
+        if v:
+            allowed.add(v)
+    for e in emails:
+        allowed.update(re.findall(r"/sf-sla/api/file\?id=([A-Za-z0-9]{15,18})", e.get("Html") or ""))
+    _state["files"].update(x for x in allowed if x)
 
     try:
         fields = [f for f in case_describe() if f["name"] in case]
@@ -399,12 +427,69 @@ def html_to_text(html):
     return re.sub(r"\n{3,}", "\n\n", t).strip()
 
 
+_FILE_LINK_RE = re.compile(
+    r"""(?:https?://[^"'\s>]*)?/(?:servlet/servlet\.FileDownload\?file=|sfc/servlet\.shepherd/version/download/|"""
+    r"""sfc/servlet\.shepherd/document/download/)((?:068|069|00P)[A-Za-z0-9]{12,15})[^"'\s>]*""")
+
+
+def rewrite_file_links(html):
+    """Point Salesforce-hosted inline images at this server, which fetches them with the API token."""
+    return _FILE_LINK_RE.sub(lambda m: "/sf-sla/api/file?id=" + m.group(1), html)
+
+
+def sf_get_bytes(path):
+    for attempt in (0, 1):
+        token, inst = get_token(force=attempt == 1)
+        req = urllib.request.Request(inst + path, headers={"Authorization": "Bearer " + token})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read(), r.headers.get("Content-Type") or "application/octet-stream"
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and attempt == 0:
+                continue
+            raise SFError(f"File download failed ({e.code})", e.code)
+        except urllib.error.URLError as e:
+            raise SFError(f"Could not reach Salesforce: {e.reason}", 502)
+
+
+_file_cache = {}
+
+
+def fetch_file(fid):
+    """Bytes + content type for a ContentDocument (069), ContentVersion (068) or Attachment (00P)."""
+    if fid in _file_cache:
+        return _file_cache[fid]
+    v = f"/services/data/v{API_VERSION}"
+    if fid.startswith("00P"):
+        meta = sf_get(f"{v}/sobjects/Attachment/{fid}?fields=Name,ContentType")
+        data, ctype = sf_get_bytes(f"{v}/sobjects/Attachment/{fid}/Body")
+        out = (data, meta.get("ContentType") or ctype, meta.get("Name") or fid)
+    else:
+        if fid.startswith("069"):
+            doc = sf_get(f"{v}/sobjects/ContentDocument/{fid}?fields=LatestPublishedVersionId")
+            fid = doc["LatestPublishedVersionId"]
+        meta = sf_get(f"{v}/sobjects/ContentVersion/{fid}?fields=Title,FileExtension,FileType")
+        data, ctype = sf_get_bytes(f"{v}/sobjects/ContentVersion/{fid}/VersionData")
+        name = (meta.get("Title") or fid) + ("." + meta["FileExtension"] if meta.get("FileExtension") else "")
+        out = (data, guess_type(name) or ctype, name)
+    if len(out[0]) <= 15 * 1024 * 1024:
+        _file_cache[fid] = out
+    return out
+
+
+def guess_type(name):
+    import mimetypes
+    return mimetypes.guess_type(name)[0]
+
+
 _QUOTE_MARKERS = [
     r"^\s*On .{0,300}?wrote:\s*$",
-    r"^\s*-{2,}\s*Original Message\s*-{2,}",
+    r"-{2,}\s*Original Message\s*-{2,}",
     r"^\s*From:\s.+\n\s*(Sent|Date):\s",
+    r"_{8,}\s*From:\s",
+    r"From:\s[^\n]{1,200}?\sSent:\s",
     r"^\s*_{8,}\s*$",
-    r"^\s*ref:_[A-Za-z0-9._:]+:ref\s*$",
+    r"ref:_[A-Za-z0-9._:]+:ref",
 ]
 
 
@@ -551,6 +636,32 @@ class Handler(BaseHTTPRequestHandler):
                 "aiSource": "demo data" if DEMO else load_ai_key()[1],
                 "aiModel": AI_MODEL,
             })
+        if u.path == BASE + "/api/file":
+            q = urllib.parse.parse_qs(u.query)
+            fid = re.sub(r"[^A-Za-z0-9]", "", q.get("id", [""])[0])
+            if DEMO:
+                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#e8eef7"/>'
+                       f'<text x="50%" y="50%" font-family="sans-serif" font-size="22" fill="#44546a" text-anchor="middle">Demo image {fid}</text></svg>').encode()
+                return self._send(200, raw=svg, ctype="image/svg+xml")
+            if fid not in _state["files"]:
+                return self._send(404, {"error": "Unknown file. Load its case first."})
+            try:
+                data, ctype, name = fetch_file(fid)
+            except SFError as e:
+                return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            disp = "attachment" if q.get("download") else "inline"
+            safe_name = re.sub(r'[^A-Za-z0-9._ -]', "_", name)
+            self.send_header("Content-Disposition", f'{disp}; filename="{safe_name}"')
+            # Never let a served file run script in this origin (e.g. an SVG or HTML attachment)
+            self.send_header("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; media-src 'self'; sandbox")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if u.path == BASE + "/api/case":
             ref = urllib.parse.parse_qs(u.query).get("ref", [""])[0]
             try:

@@ -177,6 +177,25 @@ dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap
 .kv2.stack>span{display:block;text-align:left !important}
 .att{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px}
 .ext{font-size:10px;font-weight:800;text-transform:uppercase;border:1px solid var(--border);border-radius:6px;padding:6px 0;text-align:center;color:var(--text-secondary)}
+.msg-row.open{max-width:100%;justify-self:stretch}
+a.btn{text-decoration:none;display:inline-block}
+.msg-row.open .bubble{width:100%}
+.mail{margin-top:8px;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.mail-head{padding:10px 14px;border-bottom:1px solid var(--border);font-size:12.5px;display:grid;gap:2px;background:var(--surface-2)}
+.mail-head span{display:inline-block;width:62px;color:var(--text-secondary)}
+.mail-body{padding:12px 14px;background:#fff}
+.mail-frame{width:100%;border:0;display:block;min-height:40px;background:#fff}
+.mail-files{padding:12px 14px;border-top:1px solid var(--border);background:var(--surface-2)}
+.media-grid{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.media{display:flex;flex-direction:column;gap:4px;width:220px;font-size:11.5px;color:var(--text-secondary);text-decoration:none}
+.media img{width:220px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--border);background:#fff}
+.media video{width:320px;max-width:100%;border-radius:6px;background:#000}
+.media.audio{width:320px}
+.media span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-list{display:grid;gap:8px}
+.file{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.file .fn{display:grid;min-width:0}.file .fn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.att .ext img{width:42px;height:32px;object-fit:cover;border-radius:4px;display:block;margin:-6px auto}
 @media (max-width:1100px){.cols{grid-template-columns:1fr}.brief-grid{grid-template-columns:1fr}.msg-row{max-width:100%}}
 </style>
 </head>
@@ -771,24 +790,143 @@ function briefHtml(M, ai){
     </div>${body}<div class="msg small" id="aiMsg" style="padding:0 16px 10px"></div>`;
 }
 
-function emailAttachments(M, id){ return (M.d.attachments || []).filter(a => a.LinkedEntityId === id).length; }
+function emailAttachments(M, id){ return (M.d.attachments || []).filter(a => a.LinkedEntityId === id); }
+const EXP = new Set();   // ids of emails that are expanded
+const MEDIA = {image:/^(png|jpe?g|gif|webp|bmp|svg|avif)$/i, video:/^(mp4|m4v|mov|webm|ogv)$/i, audio:/^(mp3|m4a|wav|ogg|aac)$/i};
+const fileSize = b => b == null ? "" : b > 1048576 ? (b/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b/1024)) + " KB";
+function fileInfo(M, a){
+  const cd = a.ContentDocument || {};
+  const id = cd.LatestPublishedVersionId || a.ContentDocumentId;
+  const ext = (cd.FileExtension || "").toLowerCase();
+  const kind = MEDIA.image.test(ext) ? "image" : MEDIA.video.test(ext) ? "video" : MEDIA.audio.test(ext) ? "audio" : "file";
+  const base = (M.d.lightningUrl || "").split("/lightning/")[0];
+  return {id, ext, kind, name: (cd.Title || "file") + (ext ? "." + ext : ""), size: fileSize(cd.ContentSize),
+    url: "/sf-sla/api/file?id=" + encodeURIComponent(id),
+    sfUrl: !a.Legacy && base && base !== "#" ? `${base}/lightning/r/ContentDocument/${a.ContentDocumentId}/view` : ""};
+}
 
 function bubbleHtml(M, e, colors){
   const out = !e.Incoming;
   const name = e.FromName || e.FromAddress || "Unknown";
   const role = M.people.role(e);
   const color = e.Incoming ? colors[e.Id] : null;
-  const body = e.Clean || e.Snippet || "";
-  const long = body.length > 180 || body.split("\n").length > 2;
-  const nAtt = emailAttachments(M, e.Id);
-  return `<div class="msg-row ${out ? "out" : "in"}">
+  const preview = e.Clean || e.Snippet || "";
+  const files = emailAttachments(M, e.Id);
+  const open = EXP.has(e.Id);
+  return `<div class="msg-row ${out ? "out" : "in"} ${open ? "open" : ""}" data-row="${esc(e.Id)}">
     <div class="av" title="${esc(name)}">${esc(initials(name))}</div>
     <div class="bubble">
       <div class="meta"><b>${esc(name)}</b><span>${esc(role)} · ${fmtDT(e.t)}</span>
-        ${color ? sentiChip(color) : ""}${nAtt || e.HasAttachment ? `<span class="clip">📎 ${nAtt || ""} attachment${nAtt===1?"":"s"}</span>` : ""}</div>
-      <div class="body ${long ? "clamp" : ""}" data-body="${esc(e.Id)}">${esc(body)}</div>
-      ${long ? `<button class="linkbtn" data-exp="${esc(e.Id)}">Show full email</button>` : ""}
+        ${color ? sentiChip(color) : ""}${files.length || e.HasAttachment ? `<span class="clip">📎 ${files.length || ""} attachment${files.length===1?"":"s"}</span>` : ""}</div>
+      ${open ? `<div class="mail" data-mail="${esc(e.Id)}">${mailHeadHtml(e)}<div class="mail-body"></div>${mailFilesHtml(M, files)}</div>`
+             : `<div class="body clamp">${esc(preview)}</div>`}
+      <button class="linkbtn" data-exp="${esc(e.Id)}">${open ? "Show less" : "Show full email"}</button>
     </div></div>`;
+}
+
+function mailHeadHtml(e){
+  const row = (k, v) => v ? `<div><span>${k}</span>${esc(v)}</div>` : "";
+  const from = e.FromName && e.FromAddress ? `${e.FromName} <${e.FromAddress}>` : (e.FromName || e.FromAddress);
+  return `<div class="mail-head">${row("From", from)}${row("To", (e.ToAddress || "").replace(/;\s*/g, "; "))}${row("Cc", (e.CcAddress || "").replace(/;\s*/g, "; "))}${row("Date", fmtDT(e.t))}${row("Subject", e.Subject)}</div>`;
+}
+
+function mailFilesHtml(M, files){
+  if (!files.length) return "";
+  const infos = files.map(a => fileInfo(M, a));
+  const media = infos.filter(f => f.kind !== "file"), docs = infos.filter(f => f.kind === "file");
+  const mediaHtml = media.map(f => f.kind === "image"
+      ? `<a class="media" href="${esc(f.url)}" target="_blank" rel="noopener" title="${esc(f.name)}"><img loading="lazy" src="${esc(f.url)}" alt="${esc(f.name)}"><span>${esc(f.name)}</span></a>`
+      : f.kind === "video"
+      ? `<div class="media"><video controls preload="metadata" src="${esc(f.url)}"></video><span>${esc(f.name)} · ${esc(f.size)}</span></div>`
+      : `<div class="media audio"><audio controls preload="none" src="${esc(f.url)}"></audio><span>${esc(f.name)} · ${esc(f.size)}</span></div>`).join("");
+  const docHtml = docs.map(f => `<div class="file"><div class="ext">${esc(f.ext || "file")}</div>
+      <div class="fn"><b title="${esc(f.name)}">${esc(f.name)}</b><span class="sub">${esc(f.size)}</span></div>
+      <a class="btn sm" href="${esc(f.url)}&download=1">Download</a>${f.sfUrl ? `<a class="btn sm" href="${esc(f.sfUrl)}" target="_blank" rel="noopener">Salesforce</a>` : ""}</div>`).join("");
+  return `<div class="mail-files"><div class="sub" style="margin-bottom:8px">${files.length} attachment${files.length===1?"":"s"}</div>
+    ${media.length ? `<div class="media-grid">${mediaHtml}</div>` : ""}${docHtml ? `<div class="file-list">${docHtml}</div>` : ""}</div>`;
+}
+
+// ---- full email body: the real HTML in a locked-down frame, earlier thread folded away
+const QUOTE_SEL = [".gmail_quote", "#divRplyFwdMsg", "#appendonsend", "div[id^='mail-editor-reference-message']",
+  ".yahoo_quoted", "blockquote[type='cite']", "#OLK_SRC_BODY_SECTION", "div[style*='border-top:solid #E1E1E1']", "div[style*='border-top: solid #E1E1E1']",
+  "div[style*='border-top:solid #B5C4DF']", "hr#stopSpelling"];
+const QUOTE_TEXT = /(-{3,}\s*(Original|Forwarded) Message|^On .{4,300}wrote:\s*$|^\s*From:\s.+(Sent|Date):|^\s*_{8,}\s*$)/im;
+
+function emailDoc(M, e){
+  const files = emailAttachments(M, e.Id).map(a => fileInfo(M, a));
+  let html = e.Html || "";
+  if (html){
+    // inline images sent as attachments: cid:image001.png@... -> the file
+    html = html.replace(/(["'])cid:([^"'@]+)(@[^"']*)?\1/gi, (m, q, name) => {
+      const f = files.find(f => f.name.toLowerCase() === name.toLowerCase());
+      return f ? q + f.url + q : q + "data:," + q;
+    });
+  } else {
+    const raw = e.Body || e.Clean || e.Snippet || "";
+    const m = raw.search(/-{3,}\s*(Original|Forwarded) Message|_{8,}\s*From:|\bFrom:\s[^\n]{1,200}?\s(Sent|Date):|^On .{4,300}wrote:\s*$/im);
+    const fmt = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+    html = m > 0
+      ? `<div style="white-space:pre-wrap">${fmt(raw.slice(0, m).trimEnd())}</div><button class="sf-quote-toggle" title="Show trimmed content">•••</button><div class="sf-quoted" style="white-space:pre-wrap">${fmt(raw.slice(m))}</div>`
+      : `<div style="white-space:pre-wrap">${fmt(raw)}</div>`;
+  }
+  const csp = "default-src 'none'; img-src data: https: http: 'self'; media-src 'self'; style-src 'unsafe-inline' https:; font-src https: data:";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">
+    <style>html,body{margin:0;padding:0;background:transparent}
+    body{display:flow-root}
+    body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#181818;overflow-wrap:anywhere;word-break:break-word}
+    img{max-width:100%;height:auto} table{max-width:100% !important} pre{white-space:pre-wrap}
+    a{color:#0176d3} blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #d8dde6;color:#444}
+    .sf-quote-toggle{display:inline-block;margin:10px 0 4px;padding:0 10px;border:1px solid #c9c9c9;border-radius:10px;background:#f3f3f3;color:#444;font:700 13px/18px sans-serif;cursor:pointer;letter-spacing:2px}
+    .sf-quoted{display:none;margin-top:6px}.sf-quoted.show{display:block}</style></head><body>${html}</body></html>`;
+}
+
+function foldQuoted(doc){
+  const ready = doc.querySelector(".sf-quoted");
+  if (ready) return {btn: doc.querySelector(".sf-quote-toggle"), box: ready};
+  let start = null;
+  // the earliest quote marker in the document wins
+  QUOTE_SEL.forEach(sel => doc.querySelectorAll(sel).forEach(el => {
+    if (el !== doc.body && (!start || (start.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))) start = el;
+  }));
+  // Outlook puts a divider line just before the quoted header; fold it too
+  if (start){ let p = start.previousElementSibling; while (p && (p.tagName === "HR" || (p.id === "appendonsend"))){ start = p; p = p.previousElementSibling; } }
+  if (!start){
+    const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    let n, acc = "";
+    while ((n = w.nextNode())){
+      if (QUOTE_TEXT.test(n.textContent) || (/^\s*From:\s*$/.test(n.textContent) && /Sent:/.test((n.parentElement && n.parentElement.parentElement || n.parentElement).textContent))){
+        start = n.parentElement; break;
+      }
+    }
+  }
+  if (!start || start === doc.body) return false;
+  // keep the reply itself: never fold if almost nothing comes before it
+  const pre = doc.createRange(); pre.setStart(doc.body, 0); pre.setEndBefore(start);
+  if (pre.toString().trim().length < 2) return false;
+  const r = doc.createRange(); r.setStartBefore(start); r.setEndAfter(doc.body.lastChild);
+  const frag = r.extractContents();
+  const box = doc.createElement("div"); box.className = "sf-quoted"; box.appendChild(frag);
+  const btn = doc.createElement("button"); btn.className = "sf-quote-toggle"; btn.textContent = "•••"; btn.title = "Show trimmed content";
+  doc.body.appendChild(btn); doc.body.appendChild(box);
+  return {btn, box};
+}
+
+function fillMail(M, e, holder){
+  const fr = document.createElement("iframe");
+  fr.className = "mail-frame";
+  fr.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox"); // no scripts run from the email
+  fr.setAttribute("referrerpolicy", "no-referrer");
+  fr.srcdoc = emailDoc(M, e);
+  const fit = () => { try{ const b = fr.contentDocument.body; fr.style.height = Math.ceil(b.getBoundingClientRect().height + 6) + "px"; }catch{} };
+  fr.onload = () => {
+    const doc = fr.contentDocument;
+    const q = foldQuoted(doc);
+    if (q) q.btn.onclick = () => { q.box.classList.toggle("show"); q.btn.title = q.box.classList.contains("show") ? "Hide trimmed content" : "Show trimmed content"; fit(); };
+    doc.querySelectorAll("img").forEach(i => { i.addEventListener("load", fit); i.addEventListener("error", () => { i.style.display = "none"; fit(); }); });
+    fit(); setTimeout(fit, 300); setTimeout(fit, 1500);
+  };
+  holder.innerHTML = ""; holder.appendChild(fr);
+  window.addEventListener("resize", fit);
 }
 
 function threadCardHtml(M, ai){
@@ -810,12 +948,12 @@ function threadCardHtml(M, ai){
     content = activityHtml(M);
   } else {
     const att = [...(M.d.attachments || [])].sort((a,b) => String(a.ContentDocument && a.ContentDocument.CreatedDate).localeCompare(String(b.ContentDocument && b.ContentDocument.CreatedDate)));
-    const base = (M.d.lightningUrl || "").split("/lightning/")[0];
-    const sz = b => b == null ? "" : b > 1048576 ? (b/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b/1024)) + " KB";
-    content = att.map(a => { const cd = a.ContentDocument || {}; const onEmail = a.LinkedEntityId !== M.c.Id;
-      return `<div class="att"><div class="ext">${esc(cd.FileExtension || "file")}</div>
-        <div><b>${base && base !== "#" ? `<a href="${esc(base)}/lightning/r/ContentDocument/${esc(a.ContentDocumentId)}/view" target="_blank" rel="noopener">${esc(cd.Title)}</a>` : esc(cd.Title)}</b>
-        <div class="sub">${onEmail ? "On an email" : "On the case"} · ${fmtDT(sfDate(cd.CreatedDate))}</div></div><span class="sub">${sz(cd.ContentSize)}</span></div>`; }).join("")
+    content = att.map(a => { const cd = a.ContentDocument || {}; const f = fileInfo(M, a); const onEmail = a.LinkedEntityId !== M.c.Id;
+      const em = onEmail ? M.emails.find(e => e.Id === a.LinkedEntityId) : null;
+      return `<div class="att"><div class="ext">${f.kind === "image" ? `<img src="${esc(f.url)}" alt="" loading="lazy">` : esc(f.ext || "file")}</div>
+        <div><b><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></b>
+        <div class="sub">${em ? `On ${esc(em.FromName || "an email")}'s email` : onEmail ? "On an email" : "On the case"} · ${fmtDT(sfDate(cd.CreatedDate))} · ${esc(f.size)}</div></div>
+        <span><a class="btn sm" href="${esc(f.url)}&download=1">Download</a>${f.sfUrl ? ` <a class="btn sm" href="${esc(f.sfUrl)}" target="_blank" rel="noopener">Salesforce</a>` : ""}</span></div>`; }).join("")
       || `<div class="empty" style="padding:30px">No files on this case or its emails.</div>`;
   }
   return `<div class="tabs">${tab("thread","Customer thread")}${tab("activity","All activity")}${tab("files","Attachments", nAtt)}</div>${content}`;
@@ -875,14 +1013,21 @@ function bindThread(M){
   const card = $("#threadCard");
   card.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { THREAD_TAB = b.dataset.tt; rerenderThread(M); });
   const ear = $("#earlier"); if (ear) ear.onclick = () => { SHOW_ALL = true; rerenderThread(M); };
-  card.querySelectorAll("[data-exp]").forEach(b => {
-    const el = card.querySelector(`[data-body="${CSS.escape(b.dataset.exp)}"]`);
-    if (el && el.scrollHeight <= el.clientHeight + 2 && !el.textContent.includes("\n")) b.remove();
-  });
   card.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => {
-    const el = card.querySelector(`[data-body="${CSS.escape(b.dataset.exp)}"]`);
-    const open = el.classList.toggle("clamp");
-    b.textContent = open ? "Show full email" : "Show less";
+    const id = b.dataset.exp;
+    if (EXP.has(id)) EXP.delete(id); else EXP.add(id);
+    const e = M.emails.find(x => x.Id === id);
+    const row = card.querySelector(`[data-row="${CSS.escape(id)}"]`);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = bubbleHtml(M, e, briefModel(M, AI_CACHE[M.c.Id] || M.d.ai).msgColors || {});
+    const fresh = tmp.firstElementChild;
+    row.replaceWith(fresh);
+    bindThread(M);
+    if (!EXP.has(id)) fresh.scrollIntoView({block: "nearest"});
+  });
+  card.querySelectorAll("[data-mail]").forEach(m => {
+    const body = m.querySelector(".mail-body");
+    if (!body.firstChild){ const e = M.emails.find(x => x.Id === m.dataset.mail); if (e) fillMail(M, e, body); }
   });
   if (THREAD_TAB === "activity") bindFilters(M);
 }

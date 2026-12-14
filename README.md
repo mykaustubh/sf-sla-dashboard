@@ -96,7 +96,7 @@ The server uses the first of these places that has all three Salesforce values. 
 ### Salesforce setup (one-time)
 
 - Create a Connected App or External Client App with **Client Credentials Flow** turned on, and set a **Run As** user.
-- The Run As user needs API access and read access to Case, Account, User, CaseMilestone, CaseHistory, EmailMessage and ContentDocumentLink.
+- The Run As user needs API access and read access to Case, Account, User, CaseMilestone, CaseHistory, EmailMessage, ContentDocumentLink, ContentVersion and Attachment (for email files and inline images).
 - Turn on Case **Field History** for Status and Owner so the timeline can be built. Without it, the timeline falls back to email direction.
 
 ---
@@ -108,7 +108,12 @@ The server uses the first of these places that has all three Salesforce values. 
 - **Case brief**: Problem, Root cause, Where it stands, Next step, and sentiment with reasons.
   - With no AI key, this is rule-based: keywords, SLA violations, reopens, waiting time and follow-ups. It doesn't fill in Root cause.
   - With `ANTHROPIC_API_KEY`, click **Generate AI brief**. Only then are the case's emails sent to Anthropic's API. The result is reused until a new email arrives.
-- **Customer thread**: customer emails on the left and ours on the right, with titles, a sentiment dot, attachments and "Show full email". Older messages are folded. **All activity** and **Attachments** are tabs next to it.
+- **Customer thread**: customer emails on the left and ours on the right, with titles and a sentiment dot. Older messages are folded.
+  - **Show full email** opens the real HTML email with a From/To/Cc/Date/Subject header, formatting, links and inline images.
+  - The quoted earlier thread is folded behind **•••**, like Gmail.
+  - Each email's files appear at the bottom: images as thumbnails, video and audio as players, and other files with Download and Salesforce buttons.
+  - The email is shown in a locked frame, so scripts inside it never run. Files come through the local server using your Salesforce token, and only files from the loaded case can be fetched.
+  - **All activity** and **Attachments** are tabs next to the thread.
 - **Customer** and **Classification** panels: ARR, Tenant, TAM, Product and Issue category are found by field label on the Case or Account.
 - **Settings**: which statuses count as "with customer" or "closed", and the Jira link base.
 

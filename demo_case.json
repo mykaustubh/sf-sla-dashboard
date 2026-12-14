@@ -630,7 +630,7 @@
    "Subject": "Intermittent Queue Timeout Issues",
    "Status": "3",
    "Snippet": "Hi Alex, Good Day! Just a gentle follow up on this, please let us know if you need any assistance from our side. Regards, Priya",
-   "Body": "Hi Alex, Good Day!\n\nJust a gentle follow up on this, please let us know if you need any assistance from our side.\n\nRegards,\nPriya",
+   "Body": "Hi Alex, Good Day! Just a gentle follow up on this, please let us know if you need any assistance from our side. Thanks and Regards, Priya Nair Customer Engineering Team --------------- Original Message --------------- From: Jordan Patel [jordan.patel@lambdatest.com] Sent: 18 Nov 2026 Subject: device tiering Hello Alex, Thank you for your email.",
    "Clean": "Hi Alex, Good Day!\n\nJust a gentle follow up on this, please let us know if you need any assistance from our side.\n\nRegards,\nPriya",
    "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
    "HasAttachment": false
@@ -648,7 +648,8 @@
    "Body": "Hi Priya,\n\nI used the Fetch Devices Available for Testing API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex.\n\nAlex\n\nOn Thu, Nov 23, 2026 at 5:10 PM Priya Nair <support@lambdatest.com> wrote:\n> Just a gentle follow up on this",
    "Clean": "Hi Priya,\n\nI used the Fetch Devices Available for Testing API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex.\n\nAlex",
    "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
-   "HasAttachment": false
+   "HasAttachment": false,
+   "Html": "<div><p>Hi Priya,</p><p>I used the <a href=\"https://www.lambdatest.com/support/api-doc/\">Fetch Devices Available for Testing</a> API to retrieve the list of devices and iOS versions available for Northwind. For tests that use baseline screenshots, I am using a fixed device model but selecting the iOS version via regex.</p>\n<p>Thanks,<br>Alex Morgan</p>\n<div id=\"appendonsend\"></div><hr style=\"display:inline-block;width:98%\">\n<div id=\"divRplyFwdMsg\"><b>From:</b> Priya Nair &lt;support@lambdatest.com&gt;<br><b>Sent:</b> Thursday, November 23, 2026 5:10 PM<br><b>To:</b> Alex Morgan<br><b>Subject:</b> Re: Intermittent Queue Timeout Issues</div>\n<div><p>Hi Alex, Good Day! Just a gentle follow up on this\u2026</p></div></div>"
   },
   {
    "Id": "02sdemo013",
@@ -678,7 +679,8 @@
    "Body": "Hi Alex, Good Day!\n\nWe have reviewed the Test IDs and execution logs for the reported runs.\n\n1. Retry behaviour on IdleTimeout: we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout.\n2. The IdleTimeouts came from the test script: sessions were never closed with driver.quit().\n3. For baseline screenshots, pin an exact iOS version.\n\nRegards,\nPriya",
    "Clean": "Hi Alex, Good Day!\n\nWe have reviewed the Test IDs and execution logs for the reported runs.\n\n1. Retry behaviour on IdleTimeout: we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout.\n2. The IdleTimeouts came from the test script: sessions were never closed with driver.quit().\n3. For baseline screenshots, pin an exact iOS version.\n\nRegards,\nPriya",
    "CcAddress": "sam.lee@northwind.example; jordan.patel@lambdatest.com",
-   "HasAttachment": true
+   "HasAttachment": true,
+   "Html": "<div dir=\"ltr\"><p>Hi Alex, Good Day!</p><p>We have reviewed the Test IDs and execution logs for the reported runs.</p>\n<ol><li><b>Retry behaviour on IdleTimeout:</b> we do not have an automatic retry mechanism for sessions terminated due to an IdleTimeout.</li>\n<li><b>Cause:</b> the IdleTimeouts came from the test script &mdash; sessions were never closed with <code>driver.quit()</code>.</li>\n<li><b>Baseline screenshots:</b> pin an exact iOS version instead of a regex.</li></ol>\n<p>Session timeline from the logs:</p><p><img src=\"cid:session-timeline.png@01DB4A2C.12345\" alt=\"Session timeline\" width=\"560\"></p>\n<p>Thanks and Regards,<br>Priya Nair<br><span style=\"color:#706e6b\">Customer Engineering Team</span></p>\n<div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">On Thu, Nov 23, 2026 at 7:17 PM Alex Morgan &lt;alex.morgan@northwind.example&gt; wrote:<br></div>\n<blockquote class=\"gmail_quote\" style=\"margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex\">Hi Priya, I used the Fetch Devices Available for Testing API to retrieve the list of devices\u2026</blockquote></div></div>"
   },
   {
    "Id": "02sdemo015",
@@ -773,6 +775,28 @@
     "FileExtension": "xlsx",
     "ContentSize": 30512,
     "CreatedDate": "2026-11-18T15:23:00.000+0000"
+   }
+  },
+  {
+   "ContentDocumentId": "069DEMO5",
+   "LinkedEntityId": "02sdemo014",
+   "ContentDocument": {
+    "Title": "session-timeline",
+    "FileExtension": "png",
+    "ContentSize": 64012,
+    "CreatedDate": "2026-11-23T18:07:00.000+0000",
+    "LatestPublishedVersionId": "068DEMO5"
+   }
+  },
+  {
+   "ContentDocumentId": "069DEMO6",
+   "LinkedEntityId": "02sdemo014",
+   "ContentDocument": {
+    "Title": "failing-run-screenshot",
+    "FileExtension": "jpg",
+    "ContentSize": 212400,
+    "CreatedDate": "2026-11-23T18:07:00.000+0000",
+    "LatestPublishedVersionId": "068DEMO6"
    }
   }
  ],
