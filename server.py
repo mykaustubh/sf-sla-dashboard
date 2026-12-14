@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.14-overview"  # bump when the page needs new server endpoints
+VERSION = "2026.12.14-filters"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -419,7 +419,7 @@ def fetch_case(ref):
 
 
 # ---------------------------------------------------------------- overview / accounts / case lists
-_overview_cache = {"at": 0, "data": None}
+_overview_cache = {}
 
 
 def arr_field():
@@ -453,18 +453,81 @@ def account_arr(ids, field, warnings):
     return out
 
 
-def overview(refresh=False):
-    if not refresh and _overview_cache["data"] and time.time() - _overview_cache["at"] < 180:
-        return _overview_cache["data"]
-    warnings = []
-    rows = soql("SELECT Id, AccountId, Account.Name, Status FROM Case WHERE IsClosed = false")
-    acc = {}
+_DT_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
+_arr_cache = {}
+
+
+def product_field():
+    """The Case field used for the Product filter: SF_PRODUCT_FIELD, else the field labelled Product."""
+    fields = case_describe()
+    want = os.environ.get("SF_PRODUCT_FIELD")
+    if want:
+        return next((f for f in fields if f["name"].lower() == want.lower()), None)
+    for pat in (r"^product$", r"^product\b", r"product"):
+        f = next((f for f in fields if re.search(pat, f["label"], re.I) and f["type"] in ("picklist", "string", "multipicklist")), None)
+        if f:
+            return f
+    return None
+
+
+def period_where(start, end):
+    """SOQL CreatedDate filter for an ISO UTC range; 30 days when none is given."""
+    if not (start and _DT_RE.match(start)):
+        start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30 * 86400))
+    out = [f"CreatedDate >= {start}"]
+    if end and _DT_RE.match(end):
+        out.append(f"CreatedDate < {end}")
+    return out, start, end
+
+
+def aggregate(rows, prod_name, product, arr_lookup):
+    """Accounts with ticket counts per status, product counts and status totals."""
+    products, acc, n = {}, {}, 0
     for r in rows:
-        aid = r.get("AccountId") or "none"
-        a = acc.setdefault(aid, {"id": aid, "name": (r.get("Account") or {}).get("Name") or "(No account)", "total": 0, "byStatus": {}})
+        pv = (r.get(prod_name) if prod_name else None) or "(none)"
+        products[pv] = products.get(pv, 0) + 1
+        if product and pv != product:
+            continue
+        n += 1
+        aid = r.get("AccountId") or r.get("_acc") or "none"
+        a = acc.setdefault(aid, {"id": aid, "name": (r.get("Account") or {}).get("Name") or "(No account)", "total": 0, "open": 0, "byStatus": {}})
         a["total"] += 1
+        a["open"] += 0 if r.get("IsClosed") else 1
         st = r.get("Status") or "(blank)"
         a["byStatus"][st] = a["byStatus"].get(st, 0) + 1
+    arr = arr_lookup([k for k in acc if k != "none"])
+    for k, a in acc.items():
+        v = arr.get(k)
+        a["arr"] = float(v) if isinstance(v, (int, float)) else None
+    totals = {}
+    for a in acc.values():
+        for st, c in a["byStatus"].items():
+            totals[st] = totals.get(st, 0) + c
+    return {
+        "accounts": sorted(acc.values(), key=lambda a: (-(a["arr"] or -1), -a["total"])),
+        "statuses": [x for x, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
+        "openCases": n,
+        "products": [{"value": k, "count": c} for k, c in sorted(products.items(), key=lambda kv: -kv[1])],
+    }
+
+
+def overview(start=None, end=None, product="", scope="all", refresh=False):
+    where, start, end = period_where(start, end)
+    if scope == "open":
+        where.append("IsClosed = false")
+    key = ("|".join(where))
+    warnings = []
+    try:
+        pf = product_field()
+    except SFError as e:
+        pf = None
+        warnings.append(f"Case fields: {e}")
+    cached = _overview_cache.get(key) if isinstance(_overview_cache.get(key), dict) else None
+    if refresh or not cached or time.time() - cached["at"] > 180:
+        extra = f", {pf['name']}" if pf else ""
+        rows = soql(f"SELECT Id, AccountId, Account.Name, Status, IsClosed{extra} FROM Case WHERE " + " AND ".join(where))
+        cached = {"at": time.time(), "rows": rows}
+        _overview_cache[key] = cached
     try:
         field = arr_field()
     except SFError as e:
@@ -472,23 +535,20 @@ def overview(refresh=False):
         warnings.append(f"Account fields: {e}")
     if not field:
         warnings.append("No ARR field found on Account. Set SF_ARR_FIELD to its API name.")
-    arr = account_arr([k for k in acc if k != "none"], field, warnings)
-    for k, a in acc.items():
-        v = arr.get(k)
-        a["arr"] = float(v) if isinstance(v, (int, float)) else None
-    totals = {}
-    for a in acc.values():
-        for st, n in a["byStatus"].items():
-            totals[st] = totals.get(st, 0) + n
-    data = {
-        "accounts": sorted(acc.values(), key=lambda a: (-(a["arr"] or -1), -a["total"])),
-        "statuses": [s for s, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
-        "openCases": len(rows),
-        "arrField": field,
-        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "warnings": warnings,
-    }
-    _overview_cache.update(at=time.time(), data=data)
+
+    def lookup(ids):
+        missing = [i for i in ids if i not in _arr_cache or time.time() - _arr_cache[i][1] > 900]
+        if missing:
+            got = account_arr(missing, field, warnings)
+            for i in missing:
+                _arr_cache[i] = (got.get(i), time.time())
+        return {i: _arr_cache[i][0] for i in ids}
+
+    data = aggregate(cached["rows"], pf["name"] if pf else None, product, lookup)
+    data.update(arrField=field, productField=pf, period={"start": start, "end": end}, scope=scope, product=product,
+                generatedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached["at"])), warnings=warnings)
+    if not pf:
+        warnings.append("No Product field found on Case. Set SF_PRODUCT_FIELD to its API name to use the Product filter.")
     return data
 
 
@@ -524,13 +584,23 @@ def account_search(q):
     return {"accounts": out, "warnings": warnings}
 
 
-def case_list(account, status=None, scope="open"):
+def case_list(account, status=None, scope="open", start=None, end=None, product=""):
     aid = re.sub(r"[^A-Za-z0-9]", "", account or "")
     where = ["AccountId = null" if aid in ("", "none") else f"AccountId = '{aid}'"]
+    if start or end:
+        where += period_where(start, end)[0]
     if scope != "all":
         where.append("IsClosed = false")
     if status:
         where.append(f"Status = '{soql_text(status)}'")
+    pf = None
+    if product:
+        try:
+            pf = product_field()
+        except SFError:
+            pf = None
+        if pf:
+            where.append(f"{pf['name']} = '{soql_text(product)}'" if product != "(none)" else f"{pf['name']} = null")
     rows = soql_first_working([
         "SELECT Id, CaseNumber, Subject, Status, Priority, CreatedDate, LastModifiedDate, IsClosed, ClosedDate, "
         "Owner.Name, Contact.Name, Account.Name FROM Case WHERE " + " AND ".join(where) +
@@ -765,19 +835,32 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if DEMO:
                     demo = demo_overview()
+                    st_, en_ = g("start"), g("end")
+                    inper = lambda c: (not st_ or c["CreatedDate"][:19] >= st_[:19]) and (not en_ or c["CreatedDate"][:19] < en_[:19])
                     if u.path.endswith("/overview"):
-                        return self._send(200, demo["overview"])
+                        rows = [c for c in demo["cases"] if inper(c) and (g("scope") != "open" or not c["IsClosed"])]
+                        arrs = {a["id"]: a["arr"] for a in demo["accounts"]}
+                        data = aggregate(rows, "Product__c", g("product"), lambda ids: {i: arrs.get(i) for i in ids})
+                        data.update(arrField={"name": "ARR__c", "label": "ARR"}, productField={"name": "Product__c", "label": "Product"},
+                                    period={"start": st_, "end": en_}, scope=g("scope") or "all", product=g("product"),
+                                    generatedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), warnings=[])
+                        return self._send(200, data)
                     if u.path.endswith("/account-search"):
                         t = g("q").lower()
-                        return self._send(200, {"accounts": [a for a in demo["overview"]["accounts"] if t in a["name"].lower()][:25], "warnings": []})
+                        rows = [c for c in demo["cases"] if not c["IsClosed"]]
+                        arrs = {a["id"]: a["arr"] for a in demo["accounts"]}
+                        agg = aggregate(rows, None, "", lambda ids: {i: arrs.get(i) for i in ids})
+                        found = [a for a in demo["accounts"] if t in a["name"].lower()][:25]
+                        byid = {a["id"]: a for a in agg["accounts"]}
+                        return self._send(200, {"accounts": [{**a, **{k: byid.get(a["id"], {}).get(k, 0 if k != "byStatus" else {}) for k in ("total", "byStatus")}} for a in found], "warnings": []})
                     cs = [c for c in demo["cases"] if c["_acc"] == g("account") and (g("scope") == "all" or not c["IsClosed"])
-                          and (not g("status") or c["Status"] == g("status"))]
+                          and (not g("status") or c["Status"] == g("status")) and inper(c) and (not g("product") or c["Product__c"] == g("product"))]
                     return self._send(200, {"cases": cs})
                 if u.path.endswith("/overview"):
-                    return self._send(200, overview(bool(g("refresh"))))
+                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh"))))
                 if u.path.endswith("/account-search"):
                     return self._send(200, account_search(g("q")))
-                return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open"))
+                return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open", g("start"), g("end"), g("product")))
             except SFError as e:
                 return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
         if u.path == BASE + "/api/file":
@@ -912,8 +995,10 @@ def demo_overview():
              "Wayne Fintech", "Acme Logistics", "Hooli Media", "Vandelay Imports", "Soylent Foods", "Tyrell Robotics", "Cyberdyne QA",
              "Pied Piper", "Aperture Science", "Wonka Games", "Oscorp Devices", "Gringotts Pay", "Monarch Travel", "Blue Sun Retail",
              "Massive Dynamic", "Dunder Paper", "Prestige Worldwide", "Sterling Cooper", "Bluth Homes", "Krusty Kitchens", "Ollivander Tools"]
-    statuses = ["Open", "In-Progress", "Escalated", "Awaiting For Customer", "On Hold", "Customer Call Scheduled"]
-    weights = [3, 4, 3, 5, 1, 1]
+    statuses = ["Open", "In-Progress", "Escalated", "Awaiting For Customer", "On Hold", "Customer Call Scheduled", "Closed", "Merged"]
+    weights = [3, 4, 3, 5, 1, 1, 9, 1]
+    products = ["Real Device", "Web Automation", "KaneAI", "HyperExecute", "Smart UI", "Test Manager"]
+    pweights = [6, 5, 3, 2, 1, 1]
     subjects = ["Queue timeout on iPhone 14 Pro", "Session fails at step 13", "Unable to upload PDF in app", "Wrong snapshot in test run",
                 "Variable value not resolved", "Appium session not created", "Video recording missing", "Device stuck on install",
                 "Network throttling not applied", "IdleTimeout after 90s", "Biometric auth not working", "Geolocation not set"]
@@ -923,32 +1008,23 @@ def demo_overview():
         arr = rnd.choice([None] + [rnd.randint(250, 900) * 1000] * 3 + [rnd.randint(100, 199) * 1000] * 3 +
                          [rnd.randint(50, 99) * 1000] * 3 + [rnd.randint(3, 49) * 1000] * 4)
         aid = f"001DEMO{i:011d}"
-        k = rnd.randint(1, 14)
-        by = {}
-        for j in range(k + rnd.randint(1, 5)):
-            closed = j >= k
-            st = "Closed" if closed else rnd.choices(statuses, weights)[0]
-            if not closed:
-                by[st] = by.get(st, 0) + 1
+        for j in range(rnd.randint(4, 40)):
+            st = rnd.choices(statuses, weights)[0]
             n += 1
-            day = rnd.randint(1, 40)
+            age = rnd.random() ** 1.6 * 120  # days ago, more recent ones
+            created = time.time() - age * 86400
             cases.append({"Id": f"500DEMO{n:011d}", "CaseNumber": f"00{200000 + n}", "Subject": f"{nm.split()[0]} || {rnd.choice(subjects)}",
-                          "Status": st, "Priority": rnd.choice(["High", "Medium", "Medium", "Low"]), "IsClosed": closed,
-                          "CreatedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(time.time() - day * 86400 - rnd.randint(0, 86400))),
-                          "LastModifiedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(time.time() - rnd.randint(0, day) * 86400)),
-                          "Owner": {"Name": rnd.choice(owners)}, "Contact": {"Name": "Alex Morgan"}, "Account": {"Name": nm}, "_acc": aid})
-        accounts.append({"id": aid, "name": nm, "arr": float(arr) if arr else None, "total": sum(by.values()), "byStatus": by})
-    totals = {}
-    for a in accounts:
-        for st, c in a["byStatus"].items():
-            totals[st] = totals.get(st, 0) + c
-    _demo_cache.update(cases=sorted(cases, key=lambda c: (c["IsClosed"], c["CreatedDate"]), reverse=False), overview={
-        "accounts": sorted(accounts, key=lambda a: (-(a["arr"] or -1), -a["total"])),
-        "statuses": [s for s, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
-        "openCases": sum(a["total"] for a in accounts),
-        "arrField": {"name": "ARR__c", "label": "ARR", "type": "currency"},
-        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "warnings": []})
-    _demo_cache["cases"].sort(key=lambda c: (c["IsClosed"], [-ord(ch) for ch in c["CreatedDate"]]))
+                          "Status": st, "Priority": rnd.choice(["High", "Medium", "Medium", "Low"]), "IsClosed": st in ("Closed", "Merged"),
+                          "Product__c": rnd.choices(products, pweights)[0],
+                          "CreatedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(created)),
+                          "LastModifiedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(created + rnd.random() * (time.time() - created))),
+                          "Owner": {"Name": rnd.choice(owners)}, "Contact": {"Name": "Alex Morgan"}, "Account": {"Name": nm},
+                          "AccountId": aid, "_acc": aid})
+        accounts.append({"id": aid, "name": nm, "arr": float(arr) if arr else None})
+    cases.sort(key=lambda c: (c["IsClosed"], c["CreatedDate"]), reverse=False)
+    cases.sort(key=lambda c: c["CreatedDate"], reverse=True)
+    cases.sort(key=lambda c: c["IsClosed"])
+    _demo_cache.update(cases=cases, accounts=accounts)
     return _demo_cache
 
 

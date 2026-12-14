@@ -53,6 +53,7 @@ Install Python from python.org if `py` isn't found. The Keychain option is macOS
 | `SF_SLA_NO_BROWSER=1` | Doesn't open the browser on start |
 | `SF_API_VERSION=62.0` | Salesforce API version |
 | `SF_ARR_FIELD=ARR__c` | Account field used for ARR bands (auto-detected if not set) |
+| `SF_PRODUCT_FIELD=Product__c` | Case field used for the Product filter (auto-detected if not set) |
 | `ANTHROPIC_MODEL` | Claude model for the AI brief (default `claude-sonnet-5-5`) |
 
 Ports used next to the L3 dashboards: **8765** for L3 local, **8766** for L3 token and **8767** for SF SLA. All three can run at the same time.
@@ -104,10 +105,16 @@ The server uses the first of these places that has all three Salesforce values. 
 
 ## What's on the page
 
-### Home: open tickets by customer ARR
+### Home: tickets by customer ARR
+
+- **Filter bar at the top** (also shown above an account's ticket list):
+  - **Duration**: 7 days, 14 days, 30 days, 3 months, This month, Last month, or Custom (from–to dates). It filters by when the case was created.
+  - **Product**: every product value found in that period, with counts. The field is found by the label "Product" on Case; set `SF_PRODUCT_FIELD=<API name>` to pick another.
+  - **Statuses**: **All statuses** (default, includes Closed, Merged and every other status) or **Active only**.
+  - Your choice is remembered in the browser, and everything below follows it: chart, tiles, status mix, accounts and ticket lists.
 
 - **Tiles** for $200K+ customers, all active tickets, Escalated and ACR (awaiting customer). Click a tile to list its accounts.
-- **Donut chart** of active (not closed) tickets by the account's ARR band: **$200K+**, **$100K–200K**, **$50K–100K**, **below $50K** and **No ARR**. Change the thresholds in Settings.
+- **Donut chart** of the filtered tickets by the account's ARR band: **$200K+**, **$100K–200K**, **$50K–100K**, **below $50K** and **No ARR**. Change the thresholds in Settings.
 - Click a slice, band, tile or status chip to filter the **Accounts** list right under Status mix. Filters stay on the same page. The active filter is highlighted on the chart, legend, tiles and chips, and shown as removable chips (✕). An ARR band and a status can be combined. Each account shows its ARR, active ticket count and a count per status (for example `5 Open · 3 In progress · 6 Escalated · 2 ACR`), with matching statuses first. You can filter by name and sort by ARR, tickets or name. $200K+ is selected when the page opens.
 - Click a **status count**, or an account name, to see that account's **tickets** in an inbox-style list. Switch between Active and Incl. closed.
 - Click a **ticket** to open it in the **reading pane** on the right, like Gmail. Use **j / k** for the next or previous ticket, **Esc** to close, and **⤢ Full width** to hide the list.
