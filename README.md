@@ -107,7 +107,7 @@ The server uses the first of these places that has all three Salesforce values. 
 
 ### Home: tickets by customer ARR
 
-- **Filter bar at the top** (also shown above an account's ticket list):
+- **Duration** sits in the top bar next to **Go** (Custom opens a small from–to picker). **Product** and **Statuses** are in the filter card above the chart (also shown above an account's ticket list):
   - **Duration**: 7 days, 14 days, 30 days, 3 months, This month, Last month, or Custom (from–to dates). It filters by when the case was created.
   - **Product**: every product value found in that period, with counts. The field is found by the label "Product" on Case; set `SF_PRODUCT_FIELD=<API name>` to pick another.
   - **Statuses**: **All statuses** (default, includes Closed, Merged and every other status) or **Active only**.
