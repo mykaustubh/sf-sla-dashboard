@@ -540,7 +540,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-slamatrix";
+const PAGE_VERSION = "2026.12.15-firstreply";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -747,6 +747,10 @@ function slaTargetsText(priority){
 function milestoneState(m, dayMins, priority){
   const tgt = targetFor(m.MilestoneType && m.MilestoneType.Name, dayMins, priority);
   const sfT = toMins(m.TargetResponseInMins);
+  if (m.FirstReplyMins != null && tgt != null){   // first response measured from the email thread
+    const e = +m.FirstReplyMins;
+    return {state: m.FirstReplyDone ? (e <= tgt ? "met" : "violated") : (e > tgt ? "violated" : "open"), elapsed: e, target: tgt, fromEmail: true};
+  }
   let el = null;
   if (m.IsCompleted){ el = toMins(m.ActualElapsedTimeInMins); if (el == null || isNaN(el)) el = toMins(m.ElapsedTimeInMins); }
   if ((el == null || isNaN(el)) && sfT != null){
@@ -832,7 +836,17 @@ function buildModel(d){
     const name = (m.MilestoneType && m.MilestoneType.Name) || "Milestone";
     const el = st.elapsed, tg = st.target;
     let state, cls, time, due;
-    if (st.state === "met"){ state = "Met"; cls = "good"; time = el != null ? `Done in ${fmtMins(el, business)}` : "Done"; due = `Completed ${fmtDT(cd)}`; }
+    const fmtCal = x => x < 60 ? `${Math.round(x)} min` : `${Math.floor(x / 60)} h ${Math.round(x % 60)} min`;
+    if (st.fromEmail){
+      const done = !!m.FirstReplyDone, over = el - tg;
+      state = st.state === "met" ? "Met" : st.state === "violated" ? "Violated" : "In progress";
+      cls = st.state === "met" ? "good" : st.state === "violated" ? "bad" : "info";
+      const biz = business && Math.abs((m.FirstReplyCalMins || 0) - el) >= 1 ? ` · ${fmtCal(el)} in business hours` : "";
+      time = done ? `First reply after ${fmtCal(m.FirstReplyCalMins)}${biz}${over > 0 ? ` · ${fmtMins(over, business)} over` : ""}`
+                  : (over > 0 ? `No reply yet · over target by ${fmtMins(over, business)}` : `No reply yet · ${fmtMins(-over, business)} left`);
+      due = done ? `Replied ${fmtDT(sfDate(m.FirstReplyAt))}` : `Opened ${fmtDT(sfDate(d.case.CreatedDate))}`;
+    }
+    else if (st.state === "met"){ state = "Met"; cls = "good"; time = el != null ? `Done in ${fmtMins(el, business)}` : "Done"; due = `Completed ${fmtDT(cd)}`; }
     else if (st.state === "violated" && m.IsCompleted){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Done in ${fmtMins(el, business)} · ${fmtMins(el - tg, business)} over` : "Completed late"; due = `Completed ${fmtDT(cd)}`; }
     else if (st.state === "violated"){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Over target by ${fmtMins(el - tg, business)}` : "Over target"; due = `Started ${fmtDT(sd)} · still open`; }
     else { state = "In progress"; cls = "info"; time = el != null && tg != null ? `${fmtMins(tg - el, business)} left` : "—"; due = `Started ${fmtDT(sd)}`; }

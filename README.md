@@ -139,6 +139,7 @@ The dashboard judges SLA milestones against this matrix rather than the Salesfor
 - **Critical:** the row applies as soon as Salesforce has Critical cases. Until then the home page shows it as "no tickets yet".
 - **Where it applies:** the case page's SLA table and its violated count, the **SLA met** tile, the **SLA compliance matrix** on the home page (met % per severity and milestone, coloured green 90%+, amber 75–90%, red below 75%), and the case brief.
 - **Editing:** use **Settings → SLA compliance matrix** (`30m`, `2h`, `7d`).
+- **First Response is measured from the email thread**, not from Salesforce's First Response milestone clock (some flows only complete that milestone when the case closes). It runs from case creation to the first email we send, skipping drafts, auto-acknowledgements (sent within 90 seconds, "case has been created" style subjects, or no-reply senders). Business time uses the milestone's Business Hours (working days, hours and time zone; holidays are not subtracted). If no reply has gone out yet, the clock keeps running; for a closed case with no outgoing email, Salesforce's own clock is used. Workaround and Resolution still use Salesforce's milestone clocks.
 
 ### Case view
 

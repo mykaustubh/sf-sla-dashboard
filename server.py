@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-slamatrix"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-firstreply"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -417,7 +417,7 @@ def fetch_case(ref):
         "refNames": ref_names,
         "users": users,
         "attachments": attachments,
-        "milestones": strip_attrs(milestones),
+        "milestones": apply_first_response(strip_attrs(milestones), case.get("CreatedDate"), case.get("IsClosed"), case.get("ClosedDate"), emails),
         "businessDayMins": bh_day_minutes([m.get("BusinessHoursId") for m in milestones]),
         "history": strip_attrs(history),
         "emails": emails,
@@ -712,32 +712,139 @@ def milestone_kind(name):
     return None
 
 
-def bh_day_minutes(ids):
-    """Length of a working day (minutes) for each BusinessHours record; 1440 for 24-hour days."""
-    want = [i for i in {i for i in ids if i} if i not in _bh_cache]
-    if want:
-        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-        cols = ", ".join(f"{d}StartTime, {d}EndTime" for d in days)
-        inlist = ",".join("'" + re.sub(r"[^A-Za-z0-9]", "", i) + "'" for i in want)
+_bh_sched = {}
+
+
+def bh_load(ids):
+    """Fetch BusinessHours schedules: time zone and the working window (start, end minutes) for each weekday."""
+    want = [i for i in {i for i in ids if i} if i not in _bh_sched]
+    if not want:
+        return
+    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    cols = ", ".join(f"{d}StartTime, {d}EndTime" for d in days)
+    inlist = ",".join("'" + re.sub(r"[^A-Za-z0-9]", "", i) + "'" for i in want)
+    rows = []
+    for q in (f"SELECT Id, TimeZoneSidKey, {cols} FROM BusinessHours WHERE Id IN ({inlist})",
+              f"SELECT Id, {cols} FROM BusinessHours WHERE Id IN ({inlist})"):
         try:
-            rows = soql(f"SELECT Id, {cols} FROM BusinessHours WHERE Id IN ({inlist})")
+            rows = soql(q)
+            break
         except SFError:
             rows = []
-        def tmin(v):
-            hh, mm = str(v)[:5].split(":")
-            return int(hh) * 60 + int(mm)
-        for r in rows:
-            lens = []
-            for d in days:
-                a, b = r.get(f"{d}StartTime"), r.get(f"{d}EndTime")
-                if a is None or b is None:
-                    continue
-                x, y = tmin(a), tmin(b)
-                lens.append(1440 if x == y else (y - x) % 1440)
-            _bh_cache[r["Id"]] = round(sum(lens) / len(lens)) if lens else 1440
-        for i in want:
-            _bh_cache.setdefault(i, 1440)
-    return {i: _bh_cache.get(i, 1440) for i in ids if i}
+    def tmin(v):
+        hh, mm = str(v)[:5].split(":")
+        return int(hh) * 60 + int(mm)
+    for r in rows:
+        win = []
+        for d in days:
+            a, b = r.get(f"{d}StartTime"), r.get(f"{d}EndTime")
+            if a is None or b is None:
+                win.append(None)
+                continue
+            x, y = tmin(a), tmin(b)
+            win.append((0, 1440) if x == y else (x, y if y > x else 1440))
+        _bh_sched[r["Id"]] = {"tz": r.get("TimeZoneSidKey") or "UTC", "win": win}
+    for i in want:
+        _bh_sched.setdefault(i, None)   # unknown: fall back to calendar time
+
+
+def bh_day_minutes(ids):
+    """Length of a working day (minutes) for each BusinessHours record; 1440 for 24-hour days."""
+    bh_load(ids)
+    out = {}
+    for i in ids:
+        if not i:
+            continue
+        sc = _bh_sched.get(i)
+        lens = [w[1] - w[0] for w in (sc or {}).get("win", []) if w]
+        out[i] = round(sum(lens) / len(lens)) if lens else 1440
+    return out
+
+
+def sf_dt(v):
+    """Salesforce datetime text -> aware UTC datetime."""
+    import datetime as _dt
+    try:
+        return _dt.datetime.strptime(str(v)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=_dt.timezone.utc)
+    except Exception:
+        return None
+
+
+def biz_minutes(a, b, bh_id):
+    """Business minutes between two aware datetimes under a BusinessHours schedule (calendar minutes if unknown).
+    Holidays are not subtracted."""
+    import datetime as _dt
+    if not a or not b or b <= a:
+        return 0.0
+    sc = _bh_sched.get(bh_id) if bh_id else None
+    if not sc:
+        return (b - a).total_seconds() / 60
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(sc["tz"])
+    except Exception:
+        tz = _dt.timezone.utc
+    la, lb = a.astimezone(tz), b.astimezone(tz)
+    total, day, n = 0.0, la.date(), 0
+    while day <= lb.date() and n < 800:
+        w = sc["win"][day.weekday()]
+        if w:
+            base = _dt.datetime(day.year, day.month, day.day, tzinfo=tz)
+            ws, we = base + _dt.timedelta(minutes=w[0]), base + _dt.timedelta(minutes=w[1])
+            lo, hi = max(la, ws), min(lb, we)
+            if hi > lo:
+                total += (hi - lo).total_seconds() / 60
+        day += _dt.timedelta(days=1); n += 1
+    return total
+
+
+_AUTO_ACK_SUBJ = re.compile(r"auto(mated|matic)?[- ]?(reply|response|acknowledg)|do not reply|we (have )?received your|"
+                            r"(ticket|case|request) (has been|was|is) (created|logged|registered|received)", re.I)
+_AUTO_ACK_BODY = re.compile(r"auto(mated|matically generated|matic)[- ](reply|response|message|acknowledg)|please do not reply to this (e-?mail|message)", re.I)
+
+
+def first_reply(created, emails):
+    """First email we sent after the case opened, skipping drafts and instant auto-acknowledgements.
+    emails: dicts with Incoming, MessageDate, Subject, Status and optional text."""
+    c = sf_dt(created)
+    best = None
+    for e in emails:
+        if e.get("Incoming") or str(e.get("Status")) == "5":      # 5 = draft
+            continue
+        t = sf_dt(e.get("MessageDate"))
+        if not t or not c or t < c:
+            continue
+        body = (e.get("Clean") or e.get("Snippet") or e.get("TextBody") or "")[:600]
+        if (t - c).total_seconds() < 90 or _AUTO_ACK_SUBJ.search(e.get("Subject") or "") or _AUTO_ACK_BODY.search(body) \
+                or re.search(r"no-?reply", e.get("FromAddress") or "", re.I):
+            continue
+        if best is None or t < best:
+            best = t
+    return best
+
+
+def apply_first_response(milestones, case_created, is_closed, closed_date, emails):
+    """Measure First Response milestones from the email thread (case opened -> our first reply) instead of the
+    Salesforce milestone clock, which some flows only complete when the case closes."""
+    import datetime as _dt
+    bh_load([m.get("BusinessHoursId") for m in milestones])
+    reply = first_reply(case_created, emails)
+    c = sf_dt(case_created)
+    for m in milestones:
+        if milestone_kind((m.get("MilestoneType") or {}).get("Name")) != "fr" or not c:
+            continue
+        bh = m.get("BusinessHoursId")
+        if reply:
+            m["FirstReplyAt"] = reply.strftime("%Y-%m-%dT%H:%M:%S.000+0000")
+            m["FirstReplyMins"] = round(biz_minutes(c, reply, bh), 1)
+            m["FirstReplyCalMins"] = round((reply - c).total_seconds() / 60, 1)
+            m["FirstReplyDone"] = True
+        elif not is_closed:
+            now = _dt.datetime.now(_dt.timezone.utc)
+            m["FirstReplyMins"] = round(biz_minutes(c, now, bh), 1)
+            m["FirstReplyCalMins"] = round((now - c).total_seconds() / 60, 1)
+            m["FirstReplyDone"] = False
+    return milestones
 
 
 def mins_val(v):
@@ -767,6 +874,11 @@ def milestone_state(m, targets, day_mins, priority=None):
     Elapsed time is Salesforce's own business-hours clock for the milestone."""
     tgt = target_for((m.get("MilestoneType") or {}).get("Name"), targets, day_mins, priority if priority is not None else (m.get("Case") or {}).get("Priority"))
     sf_t = mins_val(m.get("TargetResponseInMins"))
+    if m.get("FirstReplyMins") is not None and tgt is not None:   # first response measured from the email thread
+        el = float(m["FirstReplyMins"])
+        if m.get("FirstReplyDone"):
+            return ("met" if el <= tgt else "violated"), el, tgt
+        return ("violated" if el > tgt else "open"), el, tgt
     elapsed = None
     if m.get("IsCompleted"):
         elapsed = mins_val(m.get("ActualElapsedTimeInMins"))
@@ -806,11 +918,27 @@ def sla_counts(start, end, pf, product, warnings, values=None, targets=None):
     w = " AND ".join(where)
     # one row per milestone, so each can be judged against the dashboard's targets
     rows = soql_first_working([
-        f"SELECT MilestoneType.Name, Case.Priority, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, ActualElapsedTimeInMins, "
+        f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, ActualElapsedTimeInMins, "
         f"TimeRemainingInMins, TimeSinceTargetInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
-        f"SELECT MilestoneType.Name, Case.Priority, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
+        f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
     ], warnings, "SLA milestones")
     days = bh_day_minutes([r.get("BusinessHoursId") for r in rows])
+    # First Response comes from the email thread: our first outgoing email after the case opened
+    fr_rows = [r for r in rows if milestone_kind((r.get("MilestoneType") or {}).get("Name")) == "fr" and r.get("CaseId")]
+    if fr_rows:
+        case_w = w.replace("Case.", "")
+        mails = {}
+        try:
+            for e in soql("SELECT ParentId, MessageDate, Subject, Status, Incoming, FromAddress FROM EmailMessage WHERE Incoming = false "
+                          f"AND ParentId IN (SELECT Id FROM Case WHERE {case_w}) ORDER BY MessageDate ASC"):
+                mails.setdefault(e.get("ParentId"), []).append(e)
+        except SFError as ex:
+            warnings.append(f"First replies: {ex}")
+            mails = None
+        if mails is not None:
+            for r in fr_rows:
+                cs = r.get("Case") or {}
+                apply_first_response([r], cs.get("CreatedDate"), cs.get("IsClosed"), None, mails.get(r["CaseId"], []))
     by = {}
     for r in rows:
         nm = (r.get("MilestoneType") or {}).get("Name") or "Milestone"
@@ -1293,6 +1421,8 @@ class Handler(BaseHTTPRequestHandler):
                     data["demo"] = True
                     data["ai"] = None
                     data["businessDayMins"] = {"01mdemo": 540}   # demo: 9-hour working day
+                    _bh_sched.setdefault("01mdemo", {"tz": "Asia/Kolkata", "win": [(600, 1140)] * 5 + [None, None]})
+                    apply_first_response(data["milestones"], data["case"].get("CreatedDate"), data["case"].get("IsClosed"), None, data["emails"])
                     hit = next((c for c in demo_overview()["cases"] if c["CaseNumber"] == re.sub(r"\D", "", ref).zfill(8)), None)
                     if hit:  # make the sample case look like the one clicked in the list
                         data["case"].update(CaseNumber=hit["CaseNumber"], Subject=hit["Subject"], Status=hit["Status"], Priority=hit["Priority"],
