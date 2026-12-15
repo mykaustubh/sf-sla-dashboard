@@ -271,6 +271,10 @@ a.btn{text-decoration:none;display:inline-block}
 .acc:hover{border-color:#b9d3f7;box-shadow:0 4px 14px rgba(1,68,134,.07)}
 .acc .nm{font-weight:650;border:0;background:none;padding:0;text-align:left;color:var(--text-primary);font-size:14px;cursor:pointer}
 .acc .nm:hover{color:var(--brand);text-decoration:underline}
+.acc .nmw{min-width:0}
+.acc .pick{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px;font-size:11.5px;color:var(--text-secondary)}
+.acc .pick span{background:var(--surface-2);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.acc .pick b{font-variant-numeric:tabular-nums;color:var(--text-primary);margin-left:2px}
 .acc .arr{font-variant-numeric:tabular-nums;color:var(--text-secondary);font-size:13px}
 .acc .tot{font-weight:750;font-size:18px;font-variant-numeric:tabular-nums;border:0;background:none;padding:0;cursor:pointer;color:var(--text-primary);text-align:left}
 .acc .tot small{display:block;font-size:10.5px;color:var(--text-muted);font-weight:600}
@@ -546,7 +550,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-slacells";
+const PAGE_VERSION = "2026.12.15-pickers";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -2108,10 +2112,25 @@ function filteredHtml(B){
   </div>`;
 }
 
+// top 2 case owners ("ticket pickers") per account, from the period's tickets
+let PICK = {ov: null, by: new Map()};
+function topPickers(id){
+  if (!OV || !OV.series) return [];
+  if (PICK.ov !== OV){
+    const S = OV.series, cnt = new Map();
+    S.cases.forEach(r => { const acc = OV.accounts[r[0]]; if (!acc || r[4] == null || !S.owners[r[4]]) return;
+      const m = cnt.get(acc.id) || new Map(); m.set(r[4], (m.get(r[4]) || 0) + 1); cnt.set(acc.id, m); });
+    const by = new Map();
+    cnt.forEach((m, aid) => by.set(aid, [...m].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([o, n]) => ({name: S.owners[o], n}))));
+    PICK = {ov: OV, by};
+  }
+  return PICK.by.get(id) || [];
+}
 function accRowHtml(a, opts = {}){
   const sts = Object.entries(a.byStatus || {}).sort((x, y) => (opts.match ? (opts.match(y[0]) - opts.match(x[0])) : 0) || y[1] - x[1]);
   return `<div class="acc">
-    <button class="nm" data-acc="${esc(a.id)}">${esc(a.name)}</button>
+    <div class="nmw"><button class="nm" data-acc="${esc(a.id)}">${esc(a.name)}</button>${(() => { const p = topPickers(a.id);
+      return p.length ? `<div class="pick" title="Top case owners for this account's tickets in this period">${p.map(x => `<span>${esc(x.name)} <b>${x.n}</b></span>`).join("")}</div>` : ""; })()}</div>
     <span class="arr" title="${esc(money(a.arr, false))}">${a.arr != null ? "ARR " + money(a.arr) : "No ARR"}</span>
     <button class="tot" data-acc="${esc(a.id)}" title="All ${Wt()}">${opts.match ? `${opts.n}<small>of ${a.total} ${W() || "total"}</small>` : `${a.total}<small>${W() || "tickets"}</small>`}</button>
     <div class="stchips">${sts.map(([st, n]) => `<button class="stc ${stClass(st)} ${opts.match ? (opts.match(st) ? "on" : "dim") : ""}" data-acc="${esc(a.id)}" data-st="${esc(st)}" title="${esc(st)}"><b>${n}</b>${esc(shortSt(st))}</button>`).join("") || `<span class="small muted">No active tickets</span>`}</div>
