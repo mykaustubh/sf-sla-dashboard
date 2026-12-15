@@ -134,6 +134,8 @@ dialog .db{padding:16px 18px;display:grid;gap:12px}
 dialog label{display:grid;gap:4px;font-size:12px;color:var(--text-secondary);font-weight:600}
 dialog input[type=text],dialog input[type=password],dialog textarea{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-weight:400;color:var(--text-primary);background:var(--surface-1)}
 dialog textarea{min-height:64px;resize:vertical}
+.smx{display:grid;grid-template-columns:80px repeat(3,1fr);gap:6px;align-items:center;font-size:12.5px}
+.smx input{padding:5px 8px;border:1px solid var(--border);border-radius:6px;font:inherit;background:var(--surface-1);color:var(--text-primary);width:100%}
 dialog select{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-weight:400;color:var(--text-primary);background:var(--surface-1)}
 dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .check{display:flex !important;grid-template-columns:none;align-items:center;gap:8px;font-weight:400 !important;color:var(--text-primary) !important}
@@ -437,6 +439,15 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 .slarow{margin-bottom:12px}
 .slahead{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
 .slanums{margin-top:4px}
+.smatrix{width:100%;border-collapse:separate;border-spacing:4px;margin:0 -4px}
+.smatrix th{background:none;border:0;padding:4px 6px;font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.3px;text-align:left}
+.smatrix tbody th{font-size:13px;color:var(--text-primary);text-transform:none;letter-spacing:0;font-weight:700;width:76px}
+.smatrix tbody th small{display:block;font-weight:500;color:var(--text-muted);font-size:10.5px}
+.smatrix td.mx{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:7px 9px;vertical-align:top}
+.smatrix td.mx.ok{background:var(--good-bg);border-color:transparent}.smatrix td.mx.warn{background:var(--warn-bg);border-color:transparent}.smatrix td.mx.bad{background:var(--bad-bg);border-color:transparent}
+.smatrix td.mx.ok b{color:var(--good-ink)}.smatrix td.mx.warn b{color:var(--warn-ink)}.smatrix td.mx.bad b{color:var(--bad-ink)}
+.mxt{font-size:11.5px;color:var(--text-secondary)}.mxv{font-size:13px;margin:1px 0 4px}.mxv b{font-size:16px}
+.smatrix tr.none th,.smatrix tr.none td{opacity:.55}
 .heat{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:3px;align-items:center}
 .heat i{display:block;aspect-ratio:1/1;border-radius:3px;min-height:10px}
 .heat i:hover{outline:2px solid var(--text-primary);outline-offset:-1px}
@@ -504,11 +515,9 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
       <label>Statuses that mean “closed”<textarea id="fClosed"></textarea></label>
       <label>ARR field used for the bands<select id="fArr"><option value="">Automatic (the most filled-in ARR field)</option></select></label>
       <label>ARR bands for the overview (USD, high to low, comma separated)<input type="text" id="fBands" placeholder="200000, 100000, 50000"></label>
-      <div class="small muted" style="font-weight:600">SLA targets (business time; used everywhere in the dashboard)</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-        <label>First response (minutes)<input type="text" id="fSlaFr" inputmode="numeric"></label>
-        <label>Workaround (hours)<input type="text" id="fSlaWa" inputmode="numeric"></label>
-        <label>Resolution (working days)<input type="text" id="fSlaRes" inputmode="numeric"></label></div>
+      <div class="small muted" style="font-weight:600">SLA compliance matrix (business time · m = minutes, h = hours, d = working days)</div>
+      <div class="smx" id="fSlaMatrix"></div>
+      <div><button class="btn sm" type="button" id="slaReset">Reset to standard matrix</button></div>
       <label>PODs (one per line: <i>Name: product, product, …</i>). Products not listed go to General.<textarea id="fPods" rows="4" spellcheck="false"></textarea></label>
       <div class="small muted" id="podGeneral"></div>
       <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
@@ -531,7 +540,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-sla";
+const PAGE_VERSION = "2026.12.15-slamatrix";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -607,7 +616,10 @@ function openSettings(){
   $("#fClosed").value = store.get("closed", DEFAULT_CLOSED).join("\n");
   $("#fJira").value = store.get("jira", "");
   $("#fBands").value = store.get("bands", DEFAULT_BANDS).join(", ");
-  const tg = slaTargets(); $("#fSlaFr").value = tg.fr; $("#fSlaWa").value = tg.wa / 60; $("#fSlaRes").value = tg.res_days;
+  const tg = slaTargets();
+  $("#fSlaMatrix").innerHTML = `<span></span>${KINDS.map(([, l]) => `<b>${l}</b>`).join("")}` +
+    SEVS.map(sv => `<b>${sv}</b>${KINDS.map(([k]) => `<input type="text" data-sev="${sv}" data-k="${k}" value="${esc(tg[sv][k])}" aria-label="${sv} ${k}">`).join("")}`).join("");
+  $("#slaReset").onclick = () => { document.querySelectorAll("#fSlaMatrix input").forEach(i => i.value = DEFAULT_MATRIX[i.dataset.sev][i.dataset.k]); };
   $("#fPods").value = Object.entries(getPods()).map(([n, ps]) => `${n}: ${ps.join(", ")}`).join("\n");
   const gen = ((OV && OV.products) || []).filter(p => p.pod === "General");
   $("#podGeneral").innerHTML = gen.length ? `In General for this period (${gen.length}): ${gen.map(p => `${esc(p.value)} (${p.count})`).join(", ")}` : "";
@@ -635,8 +647,9 @@ function saveMapping(){
   if (FILT.pod && FILT.pod !== "General" && !getPods()[FILT.pod]){ FILT.pod = ""; store.set("filt", FILT); }
   const podsChanged = podsBefore !== JSON.stringify(getPods());
   const slaBefore = JSON.stringify(slaTargets());
-  const num = (id, d) => { const v = parseFloat($(id).value); return v > 0 ? v : d; };
-  store.set("slaTargets", {fr: num("#fSlaFr", DEFAULT_SLA.fr), wa: num("#fSlaWa", DEFAULT_SLA.wa / 60) * 60, res_days: num("#fSlaRes", DEFAULT_SLA.res_days)});
+  const mx = {};
+  document.querySelectorAll("#fSlaMatrix input").forEach(i => { (mx[i.dataset.sev] = mx[i.dataset.sev] || {})[i.dataset.k] = parseDur(i.value) ? i.value.trim() : DEFAULT_MATRIX[i.dataset.sev][i.dataset.k]; });
+  store.set("slaMatrix", mx);
   const slaChanged = slaBefore !== JSON.stringify(slaTargets());
   const arrBefore = store.get("arrField", ""), arrNow = $("#fArr").value;
   store.set("arrField", arrNow);
@@ -689,26 +702,50 @@ async function loadCase(refArg){
   }finally{ $("#loadBtn").disabled = false; }
 }
 
-// ---------- SLA targets set in the dashboard (Salesforce's own targets are ignored for these three)
-const DEFAULT_SLA = {fr: 30, wa: 1440, res_days: 7};
-const slaTargets = () => Object.assign({}, DEFAULT_SLA, store.get("slaTargets", {}));
-function targetKind(name){ const n = String(name || "").toLowerCase();
-  return /first\s*response|\bresponse\b/.test(n) ? "fr" : /workaround/.test(n) ? "wa" : /resolution|resolve/.test(n) ? "res" : null; }
-function slaTargetsText(){ const t = slaTargets(); const fm = m => m < 60 ? `${m} min` : `${+(m / 60).toFixed(1)} h`;
-  return `first response ${fm(t.fr)} · workaround ${fm(t.wa)} · resolution ${t.res_days} working day${t.res_days === 1 ? "" : "s"}`; }
-function targetFor(name, dayMins){ const t = slaTargets(), k = targetKind(name);
-  return k === "fr" ? t.fr : k === "wa" ? t.wa : k === "res" ? t.res_days * (dayMins || 1440) : null; }
-function targetLabel(name, dayMins){
-  const t = slaTargets(), k = targetKind(name);
-  const fm = m => m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${(m / 60).toFixed(1)} hours`;
-  if (k === "fr") return {label: fm(t.fr), title: "Business time"};
-  if (k === "wa") return {label: fm(t.wa), title: "Business time"};
-  if (k === "res") return {label: `${t.res_days} working day${t.res_days === 1 ? "" : "s"}`,
-    title: `= ${Math.round(t.res_days * (dayMins || 1440) / 60)} business hours (${Math.round((dayMins || 1440) / 60)}-hour working day)`};
+// ---------- SLA compliance matrix by severity (m = minutes, h = hours, d = working days; business time)
+const SEVS = ["Critical", "High", "Medium", "Low"];
+const KINDS = [["fr", "Response"], ["wa", "Workaround"], ["res", "Resolution"]];
+const DEFAULT_MATRIX = {
+  Critical: {fr: "30m", wa: "2h", res: "6h"},
+  High:     {fr: "1h",  wa: "6h", res: "2d"},
+  Medium:   {fr: "8h",  wa: "2d", res: "7d"},
+  Low:      {fr: "24h", wa: "2d", res: "30d"},
+};
+const MATRIX_NOTES = {"Low.res": "Earlier of 30 days or the next update; the dashboard checks the 30 working days"};
+function slaTargets(){ const m = JSON.parse(JSON.stringify(DEFAULT_MATRIX)); const st = store.get("slaMatrix", {});
+  SEVS.forEach(sv => KINDS.forEach(([k]) => { if (st[sv] && parseDur(st[sv][k])) m[sv][k] = st[sv][k]; })); return m; }
+function parseDur(v){ const x = String(v || "").trim().match(/^(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hr|hrs|hours?|d|days?|wd|working\s*days?)$/i);
+  return x ? {n: parseFloat(x[1]), u: x[2][0].toLowerCase() === "m" ? "m" : x[2][0].toLowerCase() === "h" ? "h" : "d"} : null; }
+function durLabel(v){ const d = parseDur(v); if (!d) return "—";
+  return d.u === "m" ? `${d.n} min` : d.u === "h" ? `${d.n} hour${d.n === 1 ? "" : "s"}` : `${d.n} working day${d.n === 1 ? "" : "s"}`; }
+function severityOf(priority, name){
+  for (const t0 of [priority, name]){ const t = String(t0 || "").toLowerCase();
+    if (/critical|urgent|blocker|sev(erity)?\s*-?\s*1\b|\bp1\b/.test(t)) return "Critical";
+    if (/\bhigh\b|sev(erity)?\s*-?\s*2\b|\bp2\b/.test(t)) return "High";
+    if (/medium|normal|sev(erity)?\s*-?\s*3\b|\bp3\b/.test(t)) return "Medium";
+    if (/\blow\b|sev(erity)?\s*-?\s*4\b|\bp4\b/.test(t)) return "Low"; }
   return null;
 }
-function milestoneState(m, dayMins){
-  const tgt = targetFor(m.MilestoneType && m.MilestoneType.Name, dayMins);
+function targetKind(name){ const n = String(name || "").toLowerCase();
+  return /first\s*response|\bresponse\b/.test(n) ? "fr" : /workaround/.test(n) ? "wa" : /resolution|resolve/.test(n) ? "res" : null; }
+function targetFor(name, dayMins, priority){
+  const k = targetKind(name), sv = severityOf(priority, name); if (!k || !sv) return null;
+  const d = parseDur(slaTargets()[sv][k]); if (!d) return null;
+  return d.u === "m" ? d.n : d.u === "h" ? d.n * 60 : d.n * (dayMins || 1440);
+}
+function targetLabel(name, dayMins, priority){
+  const k = targetKind(name), sv = severityOf(priority, name); if (!k || !sv) return null;
+  const v = slaTargets()[sv][k], d = parseDur(v);
+  const note = MATRIX_NOTES[`${sv}.${k}`];
+  return {label: durLabel(v) + (note ? "*" : ""), title: `${sv} · ` + (d && d.u === "d" ? `= ${Math.round(d.n * (dayMins || 1440) / 60)} business hours (${Math.round((dayMins || 1440) / 60)}-hour working day)` : "business time") + (note ? ` · ${note}` : "")};
+}
+function slaTargetsText(priority){
+  const sv = severityOf(priority); if (!sv) return "SLA matrix by severity";
+  const r = slaTargets()[sv];
+  return `${sv}: response ${durLabel(r.fr)} · workaround ${durLabel(r.wa)} · resolution ${durLabel(r.res)}`;
+}
+function milestoneState(m, dayMins, priority){
+  const tgt = targetFor(m.MilestoneType && m.MilestoneType.Name, dayMins, priority);
   const sfT = toMins(m.TargetResponseInMins);
   let el = null;
   if (m.IsCompleted){ el = toMins(m.ActualElapsedTimeInMins); if (el == null || isNaN(el)) el = toMins(m.ElapsedTimeInMins); }
@@ -789,7 +826,7 @@ function buildModel(d){
   // milestones
   const dayMins = d.businessDayMins || {};
   const ms = (d.milestones || []).map(m => {
-    const st = milestoneState(m, dayMins[m.BusinessHoursId]);
+    const st = milestoneState(m, dayMins[m.BusinessHoursId], c.Priority);
     const business = !!m.BusinessHoursId;
     const cd = sfDate(m.CompletionDate), sd = sfDate(m.StartDate);
     const name = (m.MilestoneType && m.MilestoneType.Name) || "Milestone";
@@ -799,7 +836,7 @@ function buildModel(d){
     else if (st.state === "violated" && m.IsCompleted){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Done in ${fmtMins(el, business)} · ${fmtMins(el - tg, business)} over` : "Completed late"; due = `Completed ${fmtDT(cd)}`; }
     else if (st.state === "violated"){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Over target by ${fmtMins(el - tg, business)}` : "Over target"; due = `Started ${fmtDT(sd)} · still open`; }
     else { state = "In progress"; cls = "info"; time = el != null && tg != null ? `${fmtMins(tg - el, business)} left` : "—"; due = `Started ${fmtDT(sd)}`; }
-    const tl = targetLabel(name, dayMins[m.BusinessHoursId]);
+    const tl = targetLabel(name, dayMins[m.BusinessHoursId], c.Priority);
     return {name, target: tl ? tl.label : fmtMins(toMins(m.TargetResponseInMins), business), targetTitle: tl ? tl.title : "", state, cls, time, due};
   });
   const violated = ms.filter(m => m.state === "Violated").length;
@@ -873,7 +910,7 @@ function render(d){
   <div class="card">
     <div class="sl-head"><h2>Service levels</h2>
       <span class="chip ${M.violated ? "bad" : "good"}">${M.violated} of ${M.ms.length} milestones violated</span>
-      <span class="small muted">${esc(sla)}${c.Priority ? " · " + esc(c.Priority) : ""}${bh ? " · " + esc(bh) : ""} · Targets: ${esc(slaTargetsText())}</span></div>
+      <span class="small muted">${esc(sla)}${c.Priority ? " · " + esc(c.Priority) : ""}${bh ? " · " + esc(bh) : ""} · Targets (${esc(slaTargetsText(c.Priority))})</span></div>
     <div class="sl-body">
       <div class="ball ${ball}">
         <div class="small muted">Ball in court</div>
@@ -1829,7 +1866,7 @@ function homeHtml(){
     ${card("c7", "Needs attention", "Accounts with open tickets, weighted by ARR, escalations and age", attentionPanel(D))}
     ${card("c5", "Status mix", `${fmtN(D.noStatus.length)} tickets · click a status to filter`, statusPanel(D))}
     ${card("c7", "When tickets arrive", "Tickets created by weekday and hour (your time zone)", heatPanel(D))}
-    ${card("c5", "SLA compliance", `Targets ${esc(slaTargetsText())} · tickets created in this period`, slaPanel())}
+    ${card("c5", "SLA compliance matrix", "Met % per severity and milestone · tickets created in this period", slaPanel())}
     ${card("c6", "Owner workload", "Tickets per case owner, by current status", ownerPanel(D))}
     ${card("c3", FILT.pod ? `Products · ${esc(FILT.pod)}` : "Products", FILT.product ? "Click again to show all" : "Click to filter the page", productPanel())}
     ${card("c3", "Time to close", `${fmtN(m.close.length)} closed · median ${fmtM(m.median)} · 90% within ${fmtM(m.p90)}`, closePanel(m))}
@@ -1895,15 +1932,24 @@ function statusPanel(D){
 function slaPanel(){
   const L = OV.sla || [];
   if (!L.length) return `<div class="empty" style="padding:28px">No SLA milestones in this period${(OV.warnings || []).some(w => /SLA/.test(w)) ? " (couldn't read them)" : ""}.</div>`;
-  const s = slaSum(L), ps = slaSum(OV.prevSla);
+  const s = slaSum(L), ps = slaSum(OV.prevSla), T = slaTargets();
+  const cell = (sv, k) => { const xs = L.filter(x => (x.sev || severityOf(null, x.type)) === sv && (x.kind || targetKind(x.type)) === k);
+    return xs.reduce((a, x) => ({met: a.met + x.met, vio: a.vio + x.violated, run: a.run + x.open}), {met: 0, vio: 0, run: 0}); };
+  const tone = p => p == null ? "" : p >= 90 ? "ok" : p >= 75 ? "warn" : "bad";
+  const rows = SEVS.map(sv => {
+    const cells = KINDS.map(([k]) => { const c = cell(sv, k), fin = c.met + c.vio, p = fin ? c.met / fin * 100 : null;
+      const note = MATRIX_NOTES[`${sv}.${k}`];
+      return `<td class="mx ${tone(p)}" data-tip="${esc(sv)} · ${KINDS.find(x => x[0] === k)[1]} within ${esc(durLabel(T[sv][k]))}${note ? " (" + esc(note) + ")" : ""}|${c.met} met · ${c.vio} violated · ${c.run} still running">
+        <div class="mxt">${esc(durLabel(T[sv][k]))}${note ? "*" : ""}</div>
+        <div class="mxv">${p == null ? `<span class="muted">${c.run ? c.run + " running" : "—"}</span>` : `<b>${Math.round(p)}%</b><span class="muted"> met</span>`}</div>
+        ${fin ? `<div class="sbar thin"><i style="flex:${c.met};background:var(--c-closed)"></i>${c.vio ? `<i style="flex:${c.vio};background:var(--c-esc)"></i>` : ""}</div>` : ""}</td>`; }).join("");
+    const any = KINDS.some(([k]) => { const c = cell(sv, k); return c.met + c.vio + c.run; });
+    return `<tr class="${any ? "" : "none"}"><th>${sv}${any ? "" : `<small>no tickets yet</small>`}</th>${cells}</tr>`; }).join("");
   return `<div class="pad2"><div class="sla-top"><div class="hero2">${s.pct == null ? "—" : s.pct.toFixed(1) + "%"}</div>
       <div><div class="small muted">of finished milestones met</div>${deltaHtml(s.pct, ps.pct, "up", v => v.toFixed(1) + "%")} <span class="vs">vs previous period</span></div></div>
-    ${L.map(x => { const t = x.met + x.violated + x.open || 1; const pc = x.met + x.violated ? x.met / (x.met + x.violated) * 100 : null;
-      return `<div class="slarow"><div class="slahead"><span>${esc(x.type)}</span><b>${pc == null ? "—" : Math.round(pc) + "% met"}</b></div>
-        <div class="sbar thin" data-tip="${esc(x.type)}|${x.met} met · ${x.violated} violated · ${x.open} still running">
-          ${[[x.met, "var(--c-closed)"], [x.violated, "var(--c-esc)"], [x.open, "var(--c-run)"]].filter(y => y[0]).map(([v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("")}</div>
-        <div class="slanums small muted">${x.met} met · <span class="t-esc">${x.violated} violated</span> · ${x.open} running</div></div>`; }).join("")}
-    <div class="alegend"><span class="lg"><i style="background:var(--c-closed)"></i>Met</span><span class="lg"><i style="background:var(--c-esc)"></i>Violated</span><span class="lg"><i style="background:var(--c-run)"></i>Still running</span></div></div>`;
+    <table class="smatrix"><thead><tr><th>Severity</th>${KINDS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="alegend"><span class="lg"><i style="background:var(--good-ink)"></i>90%+ met</span><span class="lg"><i style="background:var(--warn-ink)"></i>75–90%</span><span class="lg"><i style="background:var(--bad-ink)"></i>Below 75%</span>
+      <span class="small muted">* Low resolution: earlier of 30 days or next update</span></div></div>`;
 }
 
 function heatPanel(D){

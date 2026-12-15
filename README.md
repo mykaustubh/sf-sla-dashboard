@@ -123,19 +123,22 @@ Everything follows the **Duration**, **POD** and **Product** filters in the top 
 - **Search by account name** in the top box; case numbers, links and Ids open the case directly.
 - **ARR field**: the number field labelled ARR on Account or Case that is filled in for the most records (Settings → ARR field to choose; or `SF_ARR_FIELD`). Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
 
-### SLA targets
+### SLA compliance matrix
 
-The dashboard uses its own SLA targets instead of the ones in the Salesforce entitlement process:
+The dashboard judges SLA milestones against this matrix rather than the Salesforce entitlement targets. The case's **Priority** picks the row.
 
-| Milestone | Target |
-|---|---|
-| First Response | 30 minutes |
-| Workaround | 24 hours |
-| Resolution | 7 working days |
+| Severity | Response | Workaround | Resolution |
+|---|---|---|---|
+| Critical | 30 minutes | 2 hours | 6 hours |
+| High | 1 hour | 6 hours | 2 working days |
+| Medium | 8 hours | 2 working days | 7 working days |
+| Low | 24 hours | 2 working days | 30 working days (earlier of 30 days or next update; only the 30 days is checked) |
 
-- **How it's measured:** times are business time from each milestone's own Salesforce clock. A working day is the length of that milestone's business-hours day, read from Salesforce (24 hours for a 24-hour schedule). Milestones are matched by name: "First Response…", "Workaround…", "Resolution…".
-- **Where it applies:** the case page's SLA table and its "N of 3 violated" count, the **SLA met** tile, the **SLA compliance** chart and the case brief.
-- **Changing them:** use **Settings → SLA targets**.
+- **How it's measured:** times are business time from each milestone's own Salesforce clock. A working day is the length of that milestone's business-hours day.
+- **Which row applies:** severity comes from the case Priority (Critical / High / Medium / Low, also Sev 1–4 or P1–P4), or from the milestone's name ("Workaround - High"). Milestones are matched by name: "First Response…", "Workaround…", "Resolution…".
+- **Critical:** the row applies as soon as Salesforce has Critical cases. Until then the home page shows it as "no tickets yet".
+- **Where it applies:** the case page's SLA table and its violated count, the **SLA met** tile, the **SLA compliance matrix** on the home page (met % per severity and milestone, coloured green 90%+, amber 75–90%, red below 75%), and the case brief.
+- **Editing:** use **Settings → SLA compliance matrix** (`30m`, `2h`, `7d`).
 
 ### Case view
 
