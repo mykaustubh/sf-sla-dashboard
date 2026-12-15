@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-pods"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-sla"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -418,6 +418,7 @@ def fetch_case(ref):
         "users": users,
         "attachments": attachments,
         "milestones": strip_attrs(milestones),
+        "businessDayMins": bh_day_minutes([m.get("BusinessHoursId") for m in milestones]),
         "history": strip_attrs(history),
         "emails": emails,
         "instanceUrl": _state["instance_url"],
@@ -649,10 +650,97 @@ def prev_window(start, end):
     return fmt(s_ - (e_ - s_)), fmt(s_)
 
 
-def sla_counts(start, end, pf, product, warnings, values=None):
+# ---------------------------------------------------------------- SLA targets (set in the dashboard)
+DEFAULT_TARGETS = {"fr": 30, "wa": 1440, "res_days": 7}   # first response 30 min, workaround 24 h, resolution 7 working days
+_bh_cache = {}
+
+
+def parse_targets(raw):
+    t = dict(DEFAULT_TARGETS)
+    try:
+        t.update({k: float(v) for k, v in (json.loads(raw) if isinstance(raw, str) and raw else (raw or {})).items() if k in t and float(v) > 0})
+    except Exception:
+        pass
+    return t
+
+
+def bh_day_minutes(ids):
+    """Length of a working day (minutes) for each BusinessHours record; 1440 for 24-hour days."""
+    want = [i for i in {i for i in ids if i} if i not in _bh_cache]
+    if want:
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        cols = ", ".join(f"{d}StartTime, {d}EndTime" for d in days)
+        inlist = ",".join("'" + re.sub(r"[^A-Za-z0-9]", "", i) + "'" for i in want)
+        try:
+            rows = soql(f"SELECT Id, {cols} FROM BusinessHours WHERE Id IN ({inlist})")
+        except SFError:
+            rows = []
+        def tmin(v):
+            hh, mm = str(v)[:5].split(":")
+            return int(hh) * 60 + int(mm)
+        for r in rows:
+            lens = []
+            for d in days:
+                a, b = r.get(f"{d}StartTime"), r.get(f"{d}EndTime")
+                if a is None or b is None:
+                    continue
+                x, y = tmin(a), tmin(b)
+                lens.append(1440 if x == y else (y - x) % 1440)
+            _bh_cache[r["Id"]] = round(sum(lens) / len(lens)) if lens else 1440
+        for i in want:
+            _bh_cache.setdefault(i, 1440)
+    return {i: _bh_cache.get(i, 1440) for i in ids if i}
+
+
+def mins_val(v):
+    """CaseMilestone minute fields come as numbers or as "mmm:ss" text."""
+    if v is None or v == "":
+        return None
+    try:
+        return float(v) if not isinstance(v, str) else float(v.split(":")[0])
+    except ValueError:
+        return None
+
+
+def target_for(type_name, targets, day_mins):
+    n = (type_name or "").lower()
+    if re.search(r"first\s*response|\bresponse\b", n):
+        return targets["fr"]
+    if "workaround" in n:
+        return targets["wa"]
+    if re.search(r"resolution|resolve", n):
+        return targets["res_days"] * (day_mins or 1440)
+    return None
+
+
+def milestone_state(m, targets, day_mins):
+    """("met" | "violated" | "open", business minutes elapsed, target minutes) against the dashboard's targets.
+    Elapsed time is Salesforce's own business-hours clock for the milestone."""
+    tgt = target_for((m.get("MilestoneType") or {}).get("Name"), targets, day_mins)
+    sf_t = mins_val(m.get("TargetResponseInMins"))
+    elapsed = None
+    if m.get("IsCompleted"):
+        elapsed = mins_val(m.get("ActualElapsedTimeInMins"))
+        if elapsed is None:
+            elapsed = mins_val(m.get("ElapsedTimeInMins"))
+    if elapsed is None and sf_t is not None:
+        since, rem = mins_val(m.get("TimeSinceTargetInMins")), mins_val(m.get("TimeRemainingInMins"))
+        if since:
+            elapsed = sf_t + since
+        elif rem is not None:
+            elapsed = max(0.0, sf_t - rem)
+    if tgt is None or elapsed is None:   # not one of the three, or no clock: keep Salesforce's verdict
+        return ("violated" if m.get("IsViolated") else "met" if m.get("IsCompleted") else "open"), elapsed, sf_t
+    if m.get("IsCompleted"):
+        return ("met" if elapsed <= tgt else "violated"), elapsed, tgt
+    return ("violated" if elapsed > tgt else "open"), elapsed, tgt
+
+
+def sla_counts(start, end, pf, product, warnings, values=None, targets=None):
     """Milestones met / violated / still running for cases created in the window, per milestone type.
     values: the product values of the selected POD (when a POD rather than one product is chosen)."""
-    key = f"sla|{start}|{end}|{product}|{'~'.join(sorted(values)) if values is not None else '*'}"
+    targets = targets or dict(DEFAULT_TARGETS)
+    key = f"sla|{start}|{end}|{product}|{'~'.join(sorted(values)) if values is not None else '*'}|{json.dumps(targets, sort_keys=True)}"
     c = _overview_cache.get(key)
     if c and time.time() - c["at"] < 180:
         return c["rows"]
@@ -667,24 +755,26 @@ def sla_counts(start, end, pf, product, warnings, values=None):
             return []
         where.append("(" + " OR ".join(parts) + ")")
     w = " AND ".join(where)
+    # one row per milestone, so each can be judged against the dashboard's targets
     rows = soql_first_working([
-        f"SELECT MilestoneType.Name n, IsViolated v, IsCompleted d, COUNT(Id) c FROM CaseMilestone WHERE {w} GROUP BY MilestoneType.Name, IsViolated, IsCompleted",
-        f"SELECT MilestoneType.Name, IsViolated, IsCompleted, COUNT(Id) c FROM CaseMilestone WHERE {w} GROUP BY MilestoneType.Name, IsViolated, IsCompleted",
+        f"SELECT MilestoneType.Name, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, ActualElapsedTimeInMins, "
+        f"TimeRemainingInMins, TimeSinceTargetInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
+        f"SELECT MilestoneType.Name, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
     ], warnings, "SLA milestones")
+    days = bh_day_minutes([r.get("BusinessHoursId") for r in rows])
     by = {}
     for r in rows:
-        nm = r.get("n") or r.get("Name") or "Milestone"
-        v = r.get("v", r.get("IsViolated"))
-        d = r.get("d", r.get("IsCompleted"))
-        cnt = int(r.get("c") or r.get("expr0") or 0)
+        nm = (r.get("MilestoneType") or {}).get("Name") or "Milestone"
+        state, _, _ = milestone_state(r, targets, days.get(r.get("BusinessHoursId")))
         x = by.setdefault(nm, {"type": nm, "met": 0, "violated": 0, "open": 0})
-        x["violated" if v else ("met" if d else "open")] += cnt
+        x["violated" if state == "violated" else state] += 1
     out = sorted(by.values(), key=lambda x: -(x["met"] + x["violated"] + x["open"]))
     _overview_cache[key] = {"at": time.time(), "rows": out}
     return out
 
 
-def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None, pods_raw="", pod=""):
+def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None, pods_raw="", pod="", targets_raw=""):
+    targets = parse_targets(targets_raw)
     pod_of = make_pod_of(pods_raw)
     pod = pod if pod_of else ""
     where, start, end = period_where(start, end)
@@ -759,8 +849,9 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
     data["prev"] = {"start": pstart, "end": pend, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
                     "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
     try:
-        data["sla"] = sla_counts(start, end, pf, product, warnings, pod_values)
-        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings, pod_values)
+        data["sla"] = sla_counts(start, end, pf, product, warnings, pod_values, targets)
+        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings, pod_values, targets)
+        data["slaTargets"] = targets
     except SFError as e:
         warnings.append(f"SLA milestones: {e}")
     try:
@@ -956,11 +1047,12 @@ red = angry, escalating, threatening churn, or blocked in production. Weigh rece
 "messages" must contain one entry per customer (incoming) email. Use only facts from the data. Write plain English."""
 
 
-def ai_brief(cid, force=False):
+def ai_brief(cid, force=False, targets_raw=None):
+    targets = parse_targets(targets_raw)
     data = _state["cases"].get(cid)
     if not data:
         raise SFError("Load the case first.", 400)
-    fp = ai_fingerprint(data)
+    fp = ai_fingerprint(data) + "|" + json.dumps(targets, sort_keys=True)
     if not force and fp in _state["ai_cache"]:
         return _state["ai_cache"][fp]
     key, _src = load_ai_key()
@@ -973,7 +1065,8 @@ def ai_brief(cid, force=False):
         f"Status: {c.get('Status')} | Priority: {c.get('Priority')} | Origin: {c.get('Origin')} | Opened: {c.get('CreatedDate')}",
         f"Account: {(rel.get('Account') or {}).get('Name')} | Contact: {(rel.get('Contact') or {}).get('Name')} | Owner: {(rel.get('Owner') or {}).get('Name')}",
         "Milestones: " + "; ".join(
-            f"{(m.get('MilestoneType') or {}).get('Name')}: {'violated' if m.get('IsViolated') else 'met' if m.get('IsCompleted') else 'open'}"
+            f"{(m.get('MilestoneType') or {}).get('Name')}: "
+            + {"violated": "violated", "met": "met", "open": "still running"}[milestone_state(m, targets, (data.get("businessDayMins") or {}).get(m.get("BusinessHoursId")))[0]]
             for m in data.get("milestones") or []),
         "", "EMAIL THREAD (oldest first):",
     ]
@@ -1108,7 +1201,7 @@ class Handler(BaseHTTPRequestHandler):
                           and (not dpod or dpod_of(c["Product__c"]) == dpod)]
                     return self._send(200, {"cases": cs})
                 if u.path.endswith("/overview"):
-                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh")), g("arr") or None, g("pods"), g("pod")))
+                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh")), g("arr") or None, g("pods"), g("pod"), g("slat")))
                 if u.path.endswith("/account-search"):
                     return self._send(200, account_search(g("q"), g("arr") or None))
                 return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open", g("start"), g("end"), g("product"), g("pods"), g("pod")))
@@ -1147,6 +1240,7 @@ class Handler(BaseHTTPRequestHandler):
                     data = json.loads((HERE / "demo_case.json").read_text())
                     data["demo"] = True
                     data["ai"] = None
+                    data["businessDayMins"] = {"01mdemo": 540}   # demo: 9-hour working day
                     hit = next((c for c in demo_overview()["cases"] if c["CaseNumber"] == re.sub(r"\D", "", ref).zfill(8)), None)
                     if hit:  # make the sample case look like the one clicked in the list
                         data["case"].update(CaseNumber=hit["CaseNumber"], Subject=hit["Subject"], Status=hit["Status"], Priority=hit["Priority"],
@@ -1220,7 +1314,7 @@ class Handler(BaseHTTPRequestHandler):
                     demo = json.loads((HERE / "demo_case.json").read_text()).get("aiDemo")
                     return self._send(200, demo)
                 cid = re.sub(r"[^A-Za-z0-9]", "", body.get("caseId") or "")
-                return self._send(200, ai_brief(cid, bool(body.get("force"))))
+                return self._send(200, ai_brief(cid, bool(body.get("force")), body.get("targets")))
             except SFError as e:
                 return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
 

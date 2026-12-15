@@ -504,6 +504,11 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
       <label>Statuses that mean “closed”<textarea id="fClosed"></textarea></label>
       <label>ARR field used for the bands<select id="fArr"><option value="">Automatic (the most filled-in ARR field)</option></select></label>
       <label>ARR bands for the overview (USD, high to low, comma separated)<input type="text" id="fBands" placeholder="200000, 100000, 50000"></label>
+      <div class="small muted" style="font-weight:600">SLA targets (business time; used everywhere in the dashboard)</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <label>First response (minutes)<input type="text" id="fSlaFr" inputmode="numeric"></label>
+        <label>Workaround (hours)<input type="text" id="fSlaWa" inputmode="numeric"></label>
+        <label>Resolution (working days)<input type="text" id="fSlaRes" inputmode="numeric"></label></div>
       <label>PODs (one per line: <i>Name: product, product, …</i>). Products not listed go to General.<textarea id="fPods" rows="4" spellcheck="false"></textarea></label>
       <div class="small muted" id="podGeneral"></div>
       <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
@@ -526,7 +531,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-pods";
+const PAGE_VERSION = "2026.12.15-sla";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -602,6 +607,7 @@ function openSettings(){
   $("#fClosed").value = store.get("closed", DEFAULT_CLOSED).join("\n");
   $("#fJira").value = store.get("jira", "");
   $("#fBands").value = store.get("bands", DEFAULT_BANDS).join(", ");
+  const tg = slaTargets(); $("#fSlaFr").value = tg.fr; $("#fSlaWa").value = tg.wa / 60; $("#fSlaRes").value = tg.res_days;
   $("#fPods").value = Object.entries(getPods()).map(([n, ps]) => `${n}: ${ps.join(", ")}`).join("\n");
   const gen = ((OV && OV.products) || []).filter(p => p.pod === "General");
   $("#podGeneral").innerHTML = gen.length ? `In General for this period (${gen.length}): ${gen.map(p => `${esc(p.value)} (${p.count})`).join(", ")}` : "";
@@ -628,10 +634,14 @@ function saveMapping(){
   store.set("pods", Object.keys(pods).length ? pods : DEFAULT_PODS);
   if (FILT.pod && FILT.pod !== "General" && !getPods()[FILT.pod]){ FILT.pod = ""; store.set("filt", FILT); }
   const podsChanged = podsBefore !== JSON.stringify(getPods());
+  const slaBefore = JSON.stringify(slaTargets());
+  const num = (id, d) => { const v = parseFloat($(id).value); return v > 0 ? v : d; };
+  store.set("slaTargets", {fr: num("#fSlaFr", DEFAULT_SLA.fr), wa: num("#fSlaWa", DEFAULT_SLA.wa / 60) * 60, res_days: num("#fSlaRes", DEFAULT_SLA.res_days)});
+  const slaChanged = slaBefore !== JSON.stringify(slaTargets());
   const arrBefore = store.get("arrField", ""), arrNow = $("#fArr").value;
   store.set("arrField", arrNow);
   if (DATA) render(DATA);
-  if (arrNow !== arrBefore || podsChanged) loadOverview();
+  if (arrNow !== arrBefore || podsChanged || slaChanged) loadOverview();
   else if (OV) renderNav();
 }
 $("#settingsBtn").onclick = openSettings;
@@ -677,6 +687,37 @@ async function loadCase(refArg){
   }catch(e){
     $("#app").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`;
   }finally{ $("#loadBtn").disabled = false; }
+}
+
+// ---------- SLA targets set in the dashboard (Salesforce's own targets are ignored for these three)
+const DEFAULT_SLA = {fr: 30, wa: 1440, res_days: 7};
+const slaTargets = () => Object.assign({}, DEFAULT_SLA, store.get("slaTargets", {}));
+function targetKind(name){ const n = String(name || "").toLowerCase();
+  return /first\s*response|\bresponse\b/.test(n) ? "fr" : /workaround/.test(n) ? "wa" : /resolution|resolve/.test(n) ? "res" : null; }
+function slaTargetsText(){ const t = slaTargets(); const fm = m => m < 60 ? `${m} min` : `${+(m / 60).toFixed(1)} h`;
+  return `first response ${fm(t.fr)} · workaround ${fm(t.wa)} · resolution ${t.res_days} working day${t.res_days === 1 ? "" : "s"}`; }
+function targetFor(name, dayMins){ const t = slaTargets(), k = targetKind(name);
+  return k === "fr" ? t.fr : k === "wa" ? t.wa : k === "res" ? t.res_days * (dayMins || 1440) : null; }
+function targetLabel(name, dayMins){
+  const t = slaTargets(), k = targetKind(name);
+  const fm = m => m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${(m / 60).toFixed(1)} hours`;
+  if (k === "fr") return {label: fm(t.fr), title: "Business time"};
+  if (k === "wa") return {label: fm(t.wa), title: "Business time"};
+  if (k === "res") return {label: `${t.res_days} working day${t.res_days === 1 ? "" : "s"}`,
+    title: `= ${Math.round(t.res_days * (dayMins || 1440) / 60)} business hours (${Math.round((dayMins || 1440) / 60)}-hour working day)`};
+  return null;
+}
+function milestoneState(m, dayMins){
+  const tgt = targetFor(m.MilestoneType && m.MilestoneType.Name, dayMins);
+  const sfT = toMins(m.TargetResponseInMins);
+  let el = null;
+  if (m.IsCompleted){ el = toMins(m.ActualElapsedTimeInMins); if (el == null || isNaN(el)) el = toMins(m.ElapsedTimeInMins); }
+  if ((el == null || isNaN(el)) && sfT != null){
+    const since = toMins(m.TimeSinceTargetInMins), rem = toMins(m.TimeRemainingInMins);
+    el = since ? sfT + since : (rem != null && !isNaN(rem) ? Math.max(0, sfT - rem) : null);
+  }
+  if (tgt == null || el == null || isNaN(el)) return {state: m.IsViolated ? "violated" : m.IsCompleted ? "met" : "open", elapsed: el, target: sfT};
+  return {state: m.IsCompleted ? (el <= tgt ? "met" : "violated") : (el > tgt ? "violated" : "open"), elapsed: el, target: tgt};
 }
 
 // ---------- model
@@ -746,19 +787,20 @@ function buildModel(d){
   const lastIn = custEmails[custEmails.length-1];
 
   // milestones
+  const dayMins = d.businessDayMins || {};
   const ms = (d.milestones || []).map(m => {
-    const target = toMins(m.TargetResponseInMins);
+    const st = milestoneState(m, dayMins[m.BusinessHoursId]);
     const business = !!m.BusinessHoursId;
-    const elapsed = toMins(m.ActualElapsedTimeInMins ?? m.ElapsedTimeInMins);
-    const remaining = toMins(m.TimeRemainingInMins);
-    const since = toMins(m.TimeSinceTargetInMins);
-    const td = sfDate(m.TargetDate), cd = sfDate(m.CompletionDate);
+    const cd = sfDate(m.CompletionDate), sd = sfDate(m.StartDate);
+    const name = (m.MilestoneType && m.MilestoneType.Name) || "Milestone";
+    const el = st.elapsed, tg = st.target;
     let state, cls, time, due;
-    if (m.IsCompleted && !m.IsViolated){ state="Met"; cls="good"; time = elapsed!=null ? `Done in ${fmtMins(elapsed, business)}` : "Done"; due = `Completed ${fmtDT(cd)}`; }
-    else if (m.IsViolated && m.IsCompleted){ state="Violated"; cls="bad"; time = "Completed late"; due = `Completed ${fmtDT(cd)} · target was ${fmtDT(td)}`; }
-    else if (m.IsViolated){ state="Violated"; cls="bad"; time = since ? `Over target by ${fmtMins(since, business)}` : "Over target"; due = `Target was ${fmtDT(td)} · still open`; }
-    else { state="In progress"; cls="info"; time = remaining!=null ? `${fmtMins(remaining, business)} left` : (td ? `${fmtDur(td - asOf)} left (calendar)` : "—"); due = `Due ${fmtDT(td)}`; }
-    return {name: (m.MilestoneType && m.MilestoneType.Name) || "Milestone", target: fmtMins(target, business), state, cls, time, due};
+    if (st.state === "met"){ state = "Met"; cls = "good"; time = el != null ? `Done in ${fmtMins(el, business)}` : "Done"; due = `Completed ${fmtDT(cd)}`; }
+    else if (st.state === "violated" && m.IsCompleted){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Done in ${fmtMins(el, business)} · ${fmtMins(el - tg, business)} over` : "Completed late"; due = `Completed ${fmtDT(cd)}`; }
+    else if (st.state === "violated"){ state = "Violated"; cls = "bad"; time = el != null && tg != null ? `Over target by ${fmtMins(el - tg, business)}` : "Over target"; due = `Started ${fmtDT(sd)} · still open`; }
+    else { state = "In progress"; cls = "info"; time = el != null && tg != null ? `${fmtMins(tg - el, business)} left` : "—"; due = `Started ${fmtDT(sd)}`; }
+    const tl = targetLabel(name, dayMins[m.BusinessHoursId]);
+    return {name, target: tl ? tl.label : fmtMins(toMins(m.TargetResponseInMins), business), targetTitle: tl ? tl.title : "", state, cls, time, due};
   });
   const violated = ms.filter(m => m.state === "Violated").length;
 
@@ -820,7 +862,7 @@ function render(d){
   const msRows = M.ms.map(m => `<tr>
       <td><b>${esc(m.name)}</b></td>
       <td><span class="chip ${m.cls}">${m.cls==="good"?"✓ ":m.cls==="bad"?"✕ ":"◷ "}${esc(m.state)}</span></td>
-      <td>${esc(m.target)}</td><td>${esc(m.time)}</td><td>${esc(m.due)}</td></tr>`).join("")
+      <td title="${esc(m.targetTitle)}">${esc(m.target)}</td><td>${esc(m.time)}</td><td>${esc(m.due)}</td></tr>`).join("")
     || `<tr><td colspan="5" class="muted">No milestones on this case (no entitlement process, or the integration user can't see CaseMilestone).</td></tr>`;
   const extraRows = (M.jira ? `<tr><td><b>Engineering (Jira)</b><div class="sub">Not an SLA milestone</div></td><td><span class="chip info">Linked</span></td><td>—</td><td>${jiraHtml}</td><td class="sub">${esc(M.jira.label)}</td></tr>` : "")
     + (M.due ? `<tr><td><b>${esc(M.due.label)}</b><div class="sub">Set by the agent, not the SLA</div></td><td>${M.due.moves ? `<span class="chip warn">Moved ${M.due.moves} time${M.due.moves>1?"s":""}</span>` : `<span class="chip">Set</span>`}</td><td>—</td><td>${M.due.value > M.asOf ? fmtDur(M.due.value - M.asOf) + " left" : "Passed " + fmtDur(M.asOf - M.due.value) + " ago"}</td><td>${fmtDT(M.due.value)}</td></tr>` : "");
@@ -831,7 +873,7 @@ function render(d){
   <div class="card">
     <div class="sl-head"><h2>Service levels</h2>
       <span class="chip ${M.violated ? "bad" : "good"}">${M.violated} of ${M.ms.length} milestones violated</span>
-      <span class="small muted">${esc(sla)}${c.Priority ? " · " + esc(c.Priority) : ""}${bh ? " · " + esc(bh) : ""}</span></div>
+      <span class="small muted">${esc(sla)}${c.Priority ? " · " + esc(c.Priority) : ""}${bh ? " · " + esc(bh) : ""} · Targets: ${esc(slaTargetsText())}</span></div>
     <div class="sl-body">
       <div class="ball ${ball}">
         <div class="small muted">Ball in court</div>
@@ -1428,7 +1470,7 @@ function bindBrief(M){
     btn.disabled = true; const m = $("#aiMsg"); m.className = "msg small"; m.textContent = "Asking Claude to read the thread…";
     try{
       const ai = await api("/sf-sla/api/ai", {method:"POST", headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({caseId: M.c.Id, force: !!(AI_CACHE[M.c.Id] || M.d.ai)})});
+        body: JSON.stringify({caseId: M.c.Id, force: !!(AI_CACHE[M.c.Id] || M.d.ai), targets: slaTargets()})});
       AI_CACHE[M.c.Id] = ai;
       card.innerHTML = briefHtml(M, ai); bindBrief(M); rerenderThread(M);
     }catch(e){ m.className = "msg small err"; m.textContent = e.message; btn.disabled = false; }
@@ -1490,7 +1532,7 @@ function periodLabel(){
 const iso = x => x.toISOString().replace(/\.\d{3}Z$/, "Z");
 function qs(forCases){
   const [f, t] = periodRange();
-  return `start=${encodeURIComponent(iso(f))}${t ? "&end=" + encodeURIComponent(iso(t)) : ""}${FILT.product ? "&product=" + encodeURIComponent(FILT.product) : ""}${forCases ? "" : "&scope=" + FILT.scope}&pods=${encodeURIComponent(JSON.stringify(getPods()))}${FILT.pod ? "&pod=" + encodeURIComponent(FILT.pod) : ""}${store.get("arrField", "") ? "&arr=" + encodeURIComponent(store.get("arrField", "")) : ""}`;
+  return `start=${encodeURIComponent(iso(f))}${t ? "&end=" + encodeURIComponent(iso(t)) : ""}${FILT.product ? "&product=" + encodeURIComponent(FILT.product) : ""}${forCases ? "" : "&scope=" + FILT.scope}&pods=${encodeURIComponent(JSON.stringify(getPods()))}&slat=${encodeURIComponent(JSON.stringify(slaTargets()))}${FILT.pod ? "&pod=" + encodeURIComponent(FILT.pod) : ""}${store.get("arrField", "") ? "&arr=" + encodeURIComponent(store.get("arrField", "")) : ""}`;
 }
 function filterBar(){ return ""; }   // Duration and Product live in the top bar; all statuses are always included
 function renderTopPod(){
@@ -1787,7 +1829,7 @@ function homeHtml(){
     ${card("c7", "Needs attention", "Accounts with open tickets, weighted by ARR, escalations and age", attentionPanel(D))}
     ${card("c5", "Status mix", `${fmtN(D.noStatus.length)} tickets · click a status to filter`, statusPanel(D))}
     ${card("c7", "When tickets arrive", "Tickets created by weekday and hour (your time zone)", heatPanel(D))}
-    ${card("c5", "SLA compliance", "Milestones on tickets created in this period · follows Duration and Product", slaPanel())}
+    ${card("c5", "SLA compliance", `Targets ${esc(slaTargetsText())} · tickets created in this period`, slaPanel())}
     ${card("c6", "Owner workload", "Tickets per case owner, by current status", ownerPanel(D))}
     ${card("c3", FILT.pod ? `Products · ${esc(FILT.pod)}` : "Products", FILT.product ? "Click again to show all" : "Click to filter the page", productPanel())}
     ${card("c3", "Time to close", `${fmtN(m.close.length)} closed · median ${fmtM(m.median)} · 90% within ${fmtM(m.p90)}`, closePanel(m))}

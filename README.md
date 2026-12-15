@@ -123,6 +123,20 @@ Everything follows the **Duration**, **POD** and **Product** filters in the top 
 - **Search by account name** in the top box; case numbers, links and Ids open the case directly.
 - **ARR field**: the number field labelled ARR on Account or Case that is filled in for the most records (Settings → ARR field to choose; or `SF_ARR_FIELD`). Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
 
+### SLA targets
+
+The dashboard uses its own SLA targets instead of the ones in the Salesforce entitlement process:
+
+| Milestone | Target |
+|---|---|
+| First Response | 30 minutes |
+| Workaround | 24 hours |
+| Resolution | 7 working days |
+
+- **How it's measured:** times are business time from each milestone's own Salesforce clock. A working day is the length of that milestone's business-hours day, read from Salesforce (24 hours for a 24-hour schedule). Milestones are matched by name: "First Response…", "Workaround…", "Resolution…".
+- **Where it applies:** the case page's SLA table and its "N of 3 violated" count, the **SLA met** tile, the **SLA compliance** chart and the case brief.
+- **Changing them:** use **Settings → SLA targets**.
+
 ### Case view
 
 - **SLA matrix**: milestones with Met or Violated, the business-hours target, time taken or time left, and the due date. Jira and Due Date rows appear when those fields exist on the case.
