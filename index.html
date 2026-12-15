@@ -520,7 +520,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
       <div><button class="btn sm" type="button" id="slaReset">Reset to standard matrix</button></div>
       <label>PODs (one per line: <i>Name: product, product, …</i>). Products not listed go to General.<textarea id="fPods" rows="4" spellcheck="false"></textarea></label>
       <div class="small muted" id="podGeneral"></div>
-      <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
+      <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://lambdatest.atlassian.net/jira/browse/"></label>
       <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
       <div class="small muted" id="aiNote">AI case brief (optional). Without a key, the brief and sentiment are rule-based.</div>
       <label>ANTHROPIC_API_KEY<input type="password" id="fAiKey" autocomplete="new-password" spellcheck="false"></label>
@@ -540,7 +540,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-firstreply";
+const PAGE_VERSION = "2026.12.15-jiralink";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -553,6 +553,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem("csd:"+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
   set(k, v){ try{ localStorage.setItem("csd:"+k, JSON.stringify(v)); }catch{} }
 };
+const JIRA_BROWSE = "https://lambdatest.atlassian.net/jira/browse/";
 const sfDate = s => s ? new Date(String(s).replace(/\+0000$/, "Z")) : null;
 const fmtDT = d => d ? d.toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
 const fmtD = d => d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
@@ -859,7 +860,14 @@ function buildModel(d){
   const fields = d.fields || [];
   const find = re => fields.find(f => re.test(f.label) || re.test(f.name));
   const val = f => f ? c[f.name] : null;
-  const jiraF = fields.find(f => /jira/i.test(f.label + " " + f.name) && c[f.name] && !isSfId(c[f.name]));
+  // Jira keys (e.g. TE-40585): Jira-labelled fields first (any project key), then any case field or email (TE- keys only)
+  const jiraKeys = [], jiraLabels = [];
+  const addKeys = (text, re, label) => { (String(text || "").toUpperCase().match(re) || []).forEach(k => {
+    if (!jiraKeys.includes(k)) { jiraKeys.push(k); if (label && !jiraLabels.includes(label)) jiraLabels.push(label); } }); };
+  fields.filter(f => /jira/i.test(f.label + " " + f.name) && typeof c[f.name] === "string")
+        .forEach(f => addKeys(c[f.name], /\b[A-Z][A-Z0-9]{1,9}-\d{1,7}\b/g, f.label));
+  if (!jiraKeys.length) fields.filter(f => typeof c[f.name] === "string").forEach(f => addKeys(c[f.name], /\bTE-\d{2,7}\b/g, f.label));
+  if (!jiraKeys.length) (d.emails || []).forEach(e => addKeys(`${e.Subject || ""} ${e.TextBody || e.Clean || ""}`, /\bTE-\d{2,7}\b/g, "From the email thread"));
   const arrF = find(/\bARR\b/);
   const tamF = fields.find(f => /\bTAM\b/.test(f.label) && c[f.name] && !isSfId(c[f.name]));
   const dueF = fields.find(f => /due\s*date/i.test(f.label) && /date/.test(f.type) && f.custom);
@@ -867,7 +875,7 @@ function buildModel(d){
 
   return {c, rel, created, end, asOf, closedAt, segs, source, owners, ownerOrder, tot, span, backToUs, reopened,
           emails, custEmails, lastSeg, lastIn, ms, violated, hist, statusH, ownerH,
-          jira: jiraF ? {label: jiraF.label, value: val(jiraF)} : null,
+          jira: {keys: jiraKeys, label: jiraLabels.join(", ")},
           arr: arrF && val(arrF) != null ? val(arrF) : null,
           tam: tamF ? val(tamF) : null,
           due: dueF && val(dueF) ? {label: dueF.label, value: sfDate(val(dueF)), moves: dueMoves} : null};
@@ -882,8 +890,8 @@ function render(d){
   const ballSince = M.lastSeg ? fmtDur(M.asOf - M.lastSeg.from) : "";
   const ballText = ball === "us" ? `Waiting on us · ${ballSince}` : ball === "customer" ? `Waiting on customer · ${ballSince}` : "Closed";
   const jiraBase = store.get("jira", "");
-  const jiraHtml = M.jira ? (/^https?:/.test(M.jira.value) ? `<a href="${esc(M.jira.value)}" target="_blank" rel="noopener">${esc(M.jira.value)}</a>`
-      : jiraBase ? `<a href="${esc(jiraBase + M.jira.value)}" target="_blank" rel="noopener">${esc(M.jira.value)}</a>` : esc(M.jira.value)) : "";
+  const jiraRoot = (jiraBase || JIRA_BROWSE).replace(/\/?$/, "/");
+  const jiraHtml = M.jira.keys.length ? M.jira.keys.map(k => `<a href="${esc(jiraRoot + k)}" target="_blank" rel="noopener">${esc(k)}</a>`).join(", ") : "NA";
   const sla = rel.Entitlement && rel.Entitlement.SlaProcess ? rel.Entitlement.SlaProcess.Name : (rel.Entitlement ? rel.Entitlement.Name : "No entitlement on this case");
   const bh = rel.BusinessHours ? rel.BusinessHours.Name : "";
 
@@ -915,7 +923,7 @@ function render(d){
       <td><span class="chip ${m.cls}">${m.cls==="good"?"✓ ":m.cls==="bad"?"✕ ":"◷ "}${esc(m.state)}</span></td>
       <td title="${esc(m.targetTitle)}">${esc(m.target)}</td><td>${esc(m.time)}</td><td>${esc(m.due)}</td></tr>`).join("")
     || `<tr><td colspan="5" class="muted">No milestones on this case (no entitlement process, or the integration user can't see CaseMilestone).</td></tr>`;
-  const extraRows = (M.jira ? `<tr><td><b>Engineering (Jira)</b><div class="sub">Not an SLA milestone</div></td><td><span class="chip info">Linked</span></td><td>—</td><td>${jiraHtml}</td><td class="sub">${esc(M.jira.label)}</td></tr>` : "")
+  const extraRows = `<tr><td><b>Engineering (Jira)</b><div class="sub">Not an SLA milestone</div></td><td>${M.jira.keys.length ? '<span class="chip info">Linked</span>' : '<span class="sub">NA</span>'}</td><td>—</td><td>${jiraHtml}</td><td class="sub">${esc(M.jira.label || "No Jira linked")}</td></tr>`
     + (M.due ? `<tr><td><b>${esc(M.due.label)}</b><div class="sub">Set by the agent, not the SLA</div></td><td>${M.due.moves ? `<span class="chip warn">Moved ${M.due.moves} time${M.due.moves>1?"s":""}</span>` : `<span class="chip">Set</span>`}</td><td>—</td><td>${M.due.value > M.asOf ? fmtDur(M.due.value - M.asOf) + " left" : "Passed " + fmtDur(M.asOf - M.due.value) + " ago"}</td><td>${fmtDT(M.due.value)}</td></tr>` : "");
 
   const lastInHtml = M.lastIn ? `${esc(M.lastIn.FromName || M.lastIn.FromAddress)} wrote on ${fmtDT(M.lastIn.t)}${M.lastIn.Snippet ? `: “${esc(M.lastIn.Snippet.slice(0,140))}${M.lastIn.Snippet.length>140?"…":""}”` : "."}` : "No customer emails on this case.";
