@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-analytics"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-pods"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -546,7 +546,43 @@ def sf_minutes(v):
         return -1
 
 
-def aggregate(rows, prod_name, product, arr_lookup, series=False):
+def norm_product(v):
+    return re.sub(r"[^a-z0-9]", "", (v or "").lower())
+
+
+def make_pod_of(pods_raw):
+    """pods_raw: JSON {"Kaustubh": ["Real Device", ...], ...}. Returns product value -> POD name ("General" when no POD lists it).
+    Names are compared without case, spaces or punctuation, and near-misses ("Accessbility" / "Accessibility") still match."""
+    import difflib
+    try:
+        pods = json.loads(pods_raw) if pods_raw else {}
+    except Exception:
+        pods = {}
+    table = [(str(name), {norm_product(p) for p in (prods or []) if norm_product(p)}) for name, prods in pods.items() if str(name).strip()]
+    if not table:
+        return None
+    memo = {}
+    def pod_of(value):
+        if value in memo:
+            return memo[value]
+        n = norm_product(value)
+        hit = "General"
+        if n and value != "(none)":
+            hit = next((name for name, norms in table if n in norms), None)
+            if not hit:
+                best = (0.0, "General")
+                for name, norms in table:
+                    for x in norms:
+                        r = difflib.SequenceMatcher(None, n, x).ratio()
+                        if r > best[0]:
+                            best = (r, name)
+                hit = best[1] if best[0] >= 0.9 else "General"
+        memo[value] = hit
+        return hit
+    return pod_of
+
+
+def aggregate(rows, prod_name, product, arr_lookup, series=False, pod_of=None, pod=""):
     """Accounts with ticket counts per status, product counts and status totals.
     With series=True also a compact row per ticket for the charts:
     [account#, status#, created (epoch min), closed (epoch min or -1), owner#, priority#, isClosed]."""
@@ -556,6 +592,8 @@ def aggregate(rows, prod_name, product, arr_lookup, series=False):
         pv = (r.get(prod_name) if prod_name else None) or "(none)"
         products[pv] = products.get(pv, 0) + 1
         if product and pv != product:
+            continue
+        if pod and pod_of and pod_of(pv) != pod:
             continue
         n += 1
         kept.append(r)
@@ -577,7 +615,7 @@ def aggregate(rows, prod_name, product, arr_lookup, series=False):
         "accounts": sorted(acc.values(), key=lambda a: (-(a["arr"] or -1), -a["total"])),
         "statuses": [x for x, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
         "openCases": n,
-        "products": [{"value": k, "count": c} for k, c in sorted(products.items(), key=lambda kv: -kv[1])],
+        "products": [{"value": k, "count": c, "pod": pod_of(k) if pod_of else None} for k, c in sorted(products.items(), key=lambda kv: -kv[1])],
     }
     closes = sorted(m for m in ((sf_minutes(r.get("ClosedDate")) - sf_minutes(r.get("CreatedDate"))) for r in kept
                                 if r.get("IsClosed") and r.get("ClosedDate") and r.get("CreatedDate")) if m >= 0)
@@ -611,15 +649,23 @@ def prev_window(start, end):
     return fmt(s_ - (e_ - s_)), fmt(s_)
 
 
-def sla_counts(start, end, pf, product, warnings):
-    """Milestones met / violated / still running for cases created in the window, per milestone type."""
-    key = f"sla|{start}|{end}|{product}"
+def sla_counts(start, end, pf, product, warnings, values=None):
+    """Milestones met / violated / still running for cases created in the window, per milestone type.
+    values: the product values of the selected POD (when a POD rather than one product is chosen)."""
+    key = f"sla|{start}|{end}|{product}|{'~'.join(sorted(values)) if values is not None else '*'}"
     c = _overview_cache.get(key)
     if c and time.time() - c["at"] < 180:
         return c["rows"]
     where = [f"Case.CreatedDate >= {start}"] + ([f"Case.CreatedDate < {end}"] if end else [])
     if product and pf:
         where.append(f"Case.{pf['name']} = null" if product == "(none)" else f"Case.{pf['name']} = '{soql_text(product)}'")
+    elif values is not None and pf:
+        real = [v for v in values if v != "(none)"]
+        parts = ([f"Case.{pf['name']} IN (" + ",".join("'" + soql_text(v) + "'" for v in real) + ")"] if real else []) \
+            + ([f"Case.{pf['name']} = null"] if "(none)" in values else [])
+        if not parts:
+            return []
+        where.append("(" + " OR ".join(parts) + ")")
     w = " AND ".join(where)
     rows = soql_first_working([
         f"SELECT MilestoneType.Name n, IsViolated v, IsCompleted d, COUNT(Id) c FROM CaseMilestone WHERE {w} GROUP BY MilestoneType.Name, IsViolated, IsCompleted",
@@ -638,7 +684,9 @@ def sla_counts(start, end, pf, product, warnings):
     return out
 
 
-def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None):
+def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None, pods_raw="", pod=""):
+    pod_of = make_pod_of(pods_raw)
+    pod = pod if pod_of else ""
     where, start, end = period_where(start, end)
     if scope == "open":
         where.append("IsClosed = false")
@@ -702,20 +750,24 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
             v = r.get(case_arr)
             if r.get("AccountId") and isinstance(v, (int, float)) and r["AccountId"] not in per_acc:
                 per_acc[r["AccountId"]] = v
-    data = aggregate(cached["rows"], pf["name"] if pf else None, product, lookup, series=True)
-    prev = aggregate(pc["rows"], pf["name"] if pf else None, product, lookup)
+    pname = pf["name"] if pf else None
+    data = aggregate(cached["rows"], pname, product, lookup, series=True, pod_of=pod_of, pod=pod)
+    prev = aggregate(pc["rows"], pname, product, lookup, pod_of=pod_of, pod=pod)
+    pod_values = None
+    if pod and not product and pname:
+        pod_values = sorted({(r.get(pname) or "(none)") for r in cached["rows"] + pc["rows"] if pod_of((r.get(pname) or "(none)")) == pod})
     data["prev"] = {"start": pstart, "end": pend, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
                     "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
     try:
-        data["sla"] = sla_counts(start, end, pf, product, warnings)
-        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings)
+        data["sla"] = sla_counts(start, end, pf, product, warnings, pod_values)
+        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings, pod_values)
     except SFError as e:
         warnings.append(f"SLA milestones: {e}")
     try:
         cands = arr_candidates()
     except SFError:
         cands = []
-    data.update(arrField=field, arrCandidates=cands, productField=pf, period={"start": start, "end": end}, scope=scope, product=product,
+    data.update(pod=pod, arrField=field, arrCandidates=cands, productField=pf, period={"start": start, "end": end}, scope=scope, product=product,
                 generatedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached["at"])), warnings=warnings)
     if not pf:
         warnings.append("No Product field found on Case. Set SF_PRODUCT_FIELD to its API name to use the Product filter.")
@@ -759,7 +811,8 @@ def account_search(q, arr=None):
     return {"accounts": out, "warnings": warnings}
 
 
-def case_list(account, status=None, scope="open", start=None, end=None, product=""):
+def case_list(account, status=None, scope="open", start=None, end=None, product="", pods_raw="", pod=""):
+    pod_of = make_pod_of(pods_raw) if pod else None
     aid = re.sub(r"[^A-Za-z0-9]", "", account or "")
     where = ["AccountId = null" if aid in ("", "none") else f"AccountId = '{aid}'"]
     if start or end:
@@ -769,18 +822,21 @@ def case_list(account, status=None, scope="open", start=None, end=None, product=
     if status:
         where.append(f"Status = '{soql_text(status)}'")
     pf = None
-    if product:
+    if product or pod_of:
         try:
             pf = product_field()
         except SFError:
             pf = None
-        if pf:
+        if pf and product:
             where.append(f"{pf['name']} = '{soql_text(product)}'" if product != "(none)" else f"{pf['name']} = null")
+    by_pod = bool(pod_of and pf and not product)
     rows = soql_first_working([
         "SELECT Id, CaseNumber, Subject, Status, Priority, CreatedDate, LastModifiedDate, IsClosed, ClosedDate, "
-        "Owner.Name, Contact.Name, Account.Name FROM Case WHERE " + " AND ".join(where) +
-        " ORDER BY IsClosed ASC, CreatedDate DESC LIMIT 300",
+        "Owner.Name, Contact.Name, Account.Name" + (f", {pf['name']}" if by_pod else "") + " FROM Case WHERE " + " AND ".join(where) +
+        f" ORDER BY IsClosed ASC, CreatedDate DESC LIMIT {2000 if by_pod else 300}",
     ], [], "Cases")
+    if by_pod:   # keep only this POD's products
+        rows = [r for r in rows if pod_of(r.get(pf["name"]) or "(none)") == pod][:300]
     return {"cases": strip_attrs(rows)}
 
 
@@ -1011,15 +1067,16 @@ class Handler(BaseHTTPRequestHandler):
                 if DEMO:
                     demo = demo_overview()
                     st_, en_ = g("start"), g("end")
+                    dpod_of = make_pod_of(g("pods")); dpod = g("pod") if dpod_of else ""
                     inper = lambda c: (not st_ or c["CreatedDate"][:19] >= st_[:19]) and (not en_ or c["CreatedDate"][:19] < en_[:19])
                     if u.path.endswith("/overview"):
                         rows = [c for c in demo["cases"] if inper(c) and (g("scope") != "open" or not c["IsClosed"])]
                         arrs = {a["id"]: a["arr"] for a in demo["accounts"]}
                         look = lambda ids: {i: arrs.get(i) for i in ids}
-                        data = aggregate(rows, "Product__c", g("product"), look, series=True)
+                        data = aggregate(rows, "Product__c", g("product"), look, series=True, pod_of=dpod_of, pod=dpod)
                         ps, pe = prev_window(st_ or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30 * 86400)), en_ or None)
                         prow = [c for c in demo["cases"] if ps[:19] <= c["CreatedDate"][:19] < pe[:19]]
-                        prev = aggregate(prow, "Product__c", g("product"), look)
+                        prev = aggregate(prow, "Product__c", g("product"), look, pod_of=dpod_of, pod=dpod)
                         data["prev"] = {"start": ps, "end": pe, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
                                         "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
                         def demo_sla(rs, seed):
@@ -1029,7 +1086,9 @@ class Handler(BaseHTTPRequestHandler):
                                 tot = int(len(rs) * share); v = int(tot * (vr + rr.uniform(-.03, .03))); o = int(tot * rr.uniform(.08, .2))
                                 out.append({"type": nm, "met": max(tot - v - o, 0), "violated": v, "open": o})
                             return out
-                        data["sla"], data["prevSla"] = demo_sla(rows, 1), demo_sla(prow, 2)
+                        pk = lambda c: (not g("product") or c["Product__c"] == g("product")) and (not dpod or dpod_of(c["Product__c"]) == dpod)
+                        data["sla"], data["prevSla"] = demo_sla([c for c in rows if pk(c)], 1), demo_sla([c for c in prow if pk(c)], 2)
+                        data["pod"] = dpod
                         data.update(arrField={"obj": "Account", "name": "ARR__c", "label": "ARR", "key": "Account.ARR__c"},
                                     arrCandidates=[{"obj": "Account", "name": "ARR__c", "label": "ARR", "filled": 24, "key": "Account.ARR__c"},
                                                    {"obj": "Account", "name": "Competition_ARR__c", "label": "Competition ARR", "filled": 3, "key": "Account.Competition_ARR__c"}], productField={"name": "Product__c", "label": "Product"},
@@ -1045,13 +1104,14 @@ class Handler(BaseHTTPRequestHandler):
                         byid = {a["id"]: a for a in agg["accounts"]}
                         return self._send(200, {"accounts": [{**a, **{k: byid.get(a["id"], {}).get(k, 0 if k != "byStatus" else {}) for k in ("total", "byStatus")}} for a in found], "warnings": []})
                     cs = [c for c in demo["cases"] if c["_acc"] == g("account") and (g("scope") == "all" or not c["IsClosed"])
-                          and (not g("status") or c["Status"] == g("status")) and inper(c) and (not g("product") or c["Product__c"] == g("product"))]
+                          and (not g("status") or c["Status"] == g("status")) and inper(c) and (not g("product") or c["Product__c"] == g("product"))
+                          and (not dpod or dpod_of(c["Product__c"]) == dpod)]
                     return self._send(200, {"cases": cs})
                 if u.path.endswith("/overview"):
-                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh")), g("arr") or None))
+                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh")), g("arr") or None, g("pods"), g("pod")))
                 if u.path.endswith("/account-search"):
                     return self._send(200, account_search(g("q"), g("arr") or None))
-                return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open", g("start"), g("end"), g("product")))
+                return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open", g("start"), g("end"), g("product"), g("pods"), g("pod")))
             except SFError as e:
                 return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
         if u.path == BASE + "/api/file":

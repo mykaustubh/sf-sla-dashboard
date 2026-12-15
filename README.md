@@ -107,7 +107,12 @@ The server uses the first of these places that has all three Salesforce values. 
 
 ### Home: support analytics
 
-Everything follows the **Duration** and **Product** filters in the top bar. Clicking an ARR band, a status or a tile filters every chart below; the active filter shows as chips you can clear.
+Everything follows the **Duration**, **POD** and **Product** filters in the top bar.
+
+- **POD**: Kaustubh (Real Device, Virtual Devices, Integration, Dashboard), Varun (KaneAI Desktop, HyperExecute, Mahicleap, KaneAI Mobile App, Test Manager, Smart UI, Analytics, Accessibility Testing, KaneAI, A2A, KaneAI Mobile Web, Cypress), and **General** for every other product.
+  - Choosing a POD filters the whole page to its products. The **Product** list then shows only that POD's products, and a product outside the new POD is cleared.
+  - Product names are matched ignoring case, spaces and punctuation, and near-misses count ("Accessbility Testing" matches "Accessibility Testing").
+  - Edit the POD lists in **Settings → PODs**. Settings also lists the products that ended up in General for the current period, so you can spot names that didn't match. Clicking an ARR band, a status or a tile filters every chart below; the active filter shows as chips you can clear.
 
 - **KPI tiles**: tickets created, still open, escalated, awaiting customer (ACR), median time to close and SLA met. Each tile shows the change vs the previous period of the same length (green when it moved the right way, red when not) and a trend line.
 - **Ticket volume** per day, week or month (depending on the duration), stacked by ARR band or by status, with the average as a dashed line. Hover a column for the breakdown.
