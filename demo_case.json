@@ -710,7 +710,10 @@
   "Name": "Northwind Labs",
   "Tenant_Name__c": "NORTHWIND LABS (100001)",
   "ARR__c": 156000,
-  "Account_Details_TAM__c": "There are two major Teams: Payments: -- Decision Maker: Dana Reyes (dana.reyes@northwind.example) -- Champion: Omar Haddad (omar.haddad@northwind.example) -- Main team that can unblock dev or security blockers. -- Their runs must stay green and stable. Mobile Platform: -- Champions: Lena and Theo -- Decision Maker: Recently changed. Will update. -- Mostly use private devices, older Android models. Keep them stable."
+  "Account_Details_TAM__c": "There are two major Teams: Payments: -- Decision Maker: Dana Reyes (dana.reyes@northwind.example) -- Champion: Omar Haddad (omar.haddad@northwind.example) -- Main team that can unblock dev or security blockers. -- Their runs must stay green and stable. Mobile Platform: -- Champions: Lena and Theo -- Decision Maker: Recently changed. Will update. -- Mostly use private devices, older Android models. Keep them stable.",
+  "TAM_Owner__c": "005DEMO000000TAMAA",
+  "TAM_Rating__c": "Amber",
+  "TAM_Notes__c": "26 October: Marking Amber because of an SSL allow-listing blocker. 25 September: Usage is up to the mark and they are expanding. 10 August: Multiple upsell opportunities running."
  },
  "accountFields": [
   {
@@ -730,6 +733,27 @@
    "label": "Account Details - TAM",
    "type": "textarea",
    "custom": true
+  },
+  {
+   "name": "TAM_Owner__c",
+   "label": "TAM",
+   "type": "reference",
+   "custom": true,
+   "rel": "TAM_Owner__r"
+  },
+  {
+   "name": "TAM_Rating__c",
+   "label": "Account Health Status (TAM Rating)",
+   "type": "picklist",
+   "custom": true,
+   "rel": null
+  },
+  {
+   "name": "TAM_Notes__c",
+   "label": "TAM Notes",
+   "type": "textarea",
+   "custom": true,
+   "rel": null
   }
  ],
  "users": [
@@ -852,5 +876,8 @@
   "model": "demo",
   "generatedAt": "2026-11-24T11:36:00Z",
   "customerEmails": 6
+ },
+ "refNames": {
+  "Account.TAM_Owner__c": "Morgan Ellis"
  }
 }

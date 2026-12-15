@@ -300,6 +300,14 @@ a.btn{text-decoration:none;display:inline-block}
 .acc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .acc-badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0176d3,#032d60)}
 .nav-warn{margin-bottom:12px}
+.tamx{border-top:1px solid var(--border)}
+.tamx>summary{list-style:none;cursor:pointer;padding:10px 16px;font-size:13px;font-weight:650;color:var(--brand);display:flex;align-items:center;gap:6px;user-select:none}
+.tamx>summary::-webkit-details-marker{display:none}
+.tamx>summary::before{content:"▸";display:inline-block;transition:transform .15s;color:var(--text-secondary)}
+.tamx[open]>summary::before{transform:rotate(90deg)}
+.tamx>summary:hover{background:var(--surface-2)}
+.tamx .count{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;color:var(--text-secondary);text-align:center}
+.tamx[open]{background:var(--surface-1)}
 .notes{padding:12px 16px 14px;border-top:1px solid var(--border);font-size:13px;line-height:1.5}
 .notes-h{color:var(--text-secondary);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
 .notes p{margin:0 0 8px}
@@ -407,7 +415,7 @@ a.btn{text-decoration:none;display:inline-block}
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.14-filters";
+const PAGE_VERSION = "2026.12.15-tam";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -1156,12 +1164,25 @@ function customerHtml(M){
   const link = (id, txt) => id && base && base !== "#" ? `<a href="${esc(base)}/lightning/r/${esc(id)}/view" target="_blank" rel="noopener">${esc(txt)}</a>` : esc(txt);
   const arr = pickField(d.fields, M.c, /\bARR\b/) || pickField(af, acc, /\bARR\b/) || pickField(af, acc, /annual recurring revenue/i);
   const tenant = pickField(d.fields, M.c, /tenant/i) || pickField(af, acc, /tenant/i);
-  // TAM: a short value (a name) is a normal row; long text fields (TAM notes) get their own readable block
-  const tamAll = [...(d.fields || []).map(f => ({f, rec: M.c})), ...af.map(f => ({f, rec: acc}))]
-    .filter(({f, rec}) => /\bTAM\b/.test(f.label) && rec[f.name] != null && rec[f.name] !== "" && !isSfId(rec[f.name]))
-    .map(({f, rec}) => ({label: f.label, value: String(rec[f.name]), long: f.type === "textarea" || String(rec[f.name]).length > 60}));
-  const tam = tamAll.find(t => !t.long);
-  const tamNotes = tamAll.filter(t => t.long);
+  // TAM: show only the person's name; every other TAM field (rating, notes, account details) sits in a collapsed dropdown
+  const TAMISH = /\bTAM\b|technical account manager|customer success manager|\bCSM\b/i;
+  const NOT_PERSON = /rating|health|status|score|note|detail|date|flag|risk|comment|summary|plan|%/i;
+  const refNames = d.refNames || {};
+  const tamFields = [...(d.fields || []).map(f => ({f, rec: M.c, obj: "Case"})), ...af.map(f => ({f, rec: acc, obj: "Account"}))]
+    .filter(({f, rec}) => TAMISH.test(f.label) && rec[f.name] != null && rec[f.name] !== "");
+  let tamPerson = null;
+  // 1) a lookup to a user (TAM / TAM Owner): the server sends the name
+  for (const {f, obj} of tamFields){ const nm = refNames[`${obj}.${f.name}`]; if (f.type === "reference" && nm && !NOT_PERSON.test(f.label)){ tamPerson = {f, name: nm}; break; } }
+  // 2) otherwise a short text field that holds a name
+  if (!tamPerson) for (const {f, rec} of tamFields){
+    const v = String(rec[f.name]);
+    if (f.type !== "reference" && !NOT_PERSON.test(f.label) && v.length <= 60 && !isSfId(v) && /^[A-Za-z][A-Za-z .'-]+$/.test(v)){ tamPerson = {f, name: v}; break; }
+  }
+  const tamOther = tamFields.filter(x => !tamPerson || x.f !== tamPerson.f).map(({f, rec, obj}) => {
+    const raw = rec[f.name];
+    const v = f.type === "reference" ? (refNames[`${obj}.${f.name}`] || null) : String(raw);
+    return v == null ? null : {label: f.label, value: v, long: f.type === "textarea" || v.length > 60};
+  }).filter(Boolean);
   const contactEmail = rel.Contact && rel.Contact.Email ? rel.Contact.Email.toLowerCase() : "";
   const others = new Map();
   M.emails.forEach(e => {
@@ -1178,8 +1199,10 @@ function customerHtml(M){
     ${row("Contact", rel.Contact ? `${link(M.c.ContactId, rel.Contact.Name)}${rel.Contact.Email ? `<br><span class="sub">${esc(rel.Contact.Email)}</span>` : ""}` : "—")}
     ${row("Also on the thread", [...others.keys()].map(a => `<span title="${esc(a)}">${esc(nameOf(a))}</span>`).join("<br>"))}
     ${row("Account owner", rel.Account && rel.Account.Owner ? esc(rel.Account.Owner.Name) : "")}
-    ${row(esc(tam ? tam.label : "TAM owner"), tam ? esc(tam.value) : "")}
-    ${tamNotes.map(t => notesHtml(t.label, t.value)).join("")}
+    ${row("TAM", tamPerson ? `<span title="${esc(tamPerson.f.label)}">${esc(tamPerson.name)}</span>` : "")}
+    ${tamOther.length ? `<details class="tamx"><summary>TAM details <span class="count">${tamOther.length}</span></summary>
+      ${tamOther.filter(t => !t.long).map(t => `<div class="kv2"><span>${esc(t.label)}</span><span>${esc(t.value)}</span></div>`).join("")}
+      ${tamOther.filter(t => t.long).map(t => notesHtml(t.label, t.value)).join("")}</details>` : ""}
   </div>`;
 }
 
@@ -1189,9 +1212,12 @@ function notesHtml(label, text){
     .replace(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, '<a href="mailto:$1">$1</a>')
     .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   const item = t => {
-    const m = t.match(/^([A-Z][A-Za-z /&-]{1,30}):\s*(.+)$/s);        // "Decision Maker: Abhijeet …"
+    const m = t.match(/^([A-Za-z0-9][A-Za-z0-9 ,/&-]{1,30}):\s*(.+)$/s);        // "Decision Maker: Abhijeet …", "26 October: …"
     return `<li>${m ? `<b>${esc(m[1])}:</b> ${linkify(m[2])}` : linkify(t)}</li>`;
   };
+  const MON = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+  // dated log entries ("26 October: … 25 September: …") become one line each
+  text = String(text).replace(new RegExp(`\\s+(?=(?:\\d{1,2}(?:st|nd|rd|th)? ${MON}|${MON} \\d{1,2}(?:st|nd|rd|th)?)(?:,? \\d{4})?\\s*[:-])`, "g"), "\n");
   const parts = String(text).replace(/\r/g, "").split(/\s*(?:--+|\n\s*[-•*]\s+|\n+)\s*/).map(x => x.trim()).filter(Boolean);
   const intro = [], secs = [];
   let cur = null;
@@ -1207,7 +1233,7 @@ function notesHtml(label, text){
       cur = {h: m[2].trim(), items: []}; secs.push(cur);
     } else push(p);
   });
-  const body = (intro.length ? `<p>${intro.map(linkify).join(" ")}</p>` : "")
+  const body = (intro.length > 1 ? `<ul>${intro.map(item).join("")}</ul>` : intro.length ? `<p>${linkify(intro[0])}</p>` : "")
     + secs.map(s => `<div class="nsec"><div class="nsec-h">${esc(s.h)}</div>${s.items.length ? `<ul>${s.items.map(item).join("")}</ul>` : ""}</div>`).join("");
   return `<div class="notes"><div class="notes-h">${esc(label)}</div>${body || `<p>${linkify(text)}</p>`}</div>`;
 }

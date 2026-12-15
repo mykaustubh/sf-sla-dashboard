@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.14-filters"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-tam"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -239,12 +239,13 @@ def case_describe():
     if _state["describe"] is None:
         d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Case/describe")
         _state["describe"] = [
-            {"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]}
+            {"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"], "rel": f.get("relationshipName")}
             for f in d.get("fields", [])
         ]
     return _state["describe"]
 
 
+TAMISH = re.compile(r"\bTAM\b|technical account manager|customer success manager|\bCSM\b", re.I)
 ID_RE = re.compile(r"\b(500[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?)\b")
 
 
@@ -350,7 +351,7 @@ def fetch_case(ref):
             try:
                 if _state["acc_describe"] is None:
                     d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Account/describe")
-                    _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]} for f in d.get("fields", [])]
+                    _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"], "rel": f.get("relationshipName")} for f in d.get("fields", [])]
                 account_fields = [f for f in _state["acc_describe"] if f["name"] in account]
             except SFError as ex:
                 warnings.append(f"Account field labels: {ex}")
@@ -395,12 +396,25 @@ def fetch_case(ref):
         fields = []
         warnings.append(f"Field labels: {e}")
 
+    ref_names = {}
+    for obj, rec, flist in (("Case", case, fields), ("Account", account, account_fields)):
+        refs = [f for f in flist if f["type"] == "reference" and f.get("rel") and rec.get(f["name"]) and TAMISH.search(f["label"])]
+        if refs and rec.get("Id"):
+            rid = re.sub(r"[^A-Za-z0-9]", "", rec["Id"])
+            rows = soql_first_working([f"SELECT {', '.join(f['rel'] + '.Name' for f in refs)} FROM {obj} WHERE Id = '{rid}'"], warnings, "TAM name")
+            if rows:
+                for f in refs:
+                    nm = (rows[0].get(f["rel"]) or {}).get("Name")
+                    if nm:
+                        ref_names[f"{obj}.{f['name']}"] = nm
+
     data = {
         "case": case,
         "related": related,
         "fields": fields,
         "account": account,
         "accountFields": account_fields,
+        "refNames": ref_names,
         "users": users,
         "attachments": attachments,
         "milestones": strip_attrs(milestones),
@@ -426,7 +440,7 @@ def arr_field():
     """The Account field that holds ARR: SF_ARR_FIELD, else the first currency/number field labelled ARR."""
     if _state["acc_describe"] is None:
         d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Account/describe")
-        _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"]} for f in d.get("fields", [])]
+        _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"], "rel": f.get("relationshipName")} for f in d.get("fields", [])]
     want = os.environ.get("SF_ARR_FIELD")
     fields = _state["acc_describe"]
     if want:

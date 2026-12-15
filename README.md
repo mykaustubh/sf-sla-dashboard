@@ -129,7 +129,7 @@ The server uses the first of these places that has all three Salesforce values. 
   - Each email's files appear at the bottom: images as thumbnails, video and audio as players, and other files with Download and Salesforce buttons.
   - The email is shown in a locked frame, so scripts inside it never run. Files come through the local server using your Salesforce token, and only files from the loaded case can be fetched.
   - **All activity** and **Attachments** are tabs next to the thread.
-- **Customer** and **Classification** panels: ARR, Tenant, TAM, Product and Issue category are found by field label on the Case or Account.
+- **Customer** and **Classification** panels: ARR, Tenant, TAM, Product and Issue category are found by field label on the Case or Account. The Customer panel shows only the **TAM's name**, looked up from the TAM lookup field on the Case or Account. All other TAM fields (health rating, TAM notes, account details) sit in a collapsed **TAM details** dropdown, laid out as sections and bullets.
 - **Settings**: which statuses count as "with customer" or "closed", and the Jira link base.
 
 ## Troubleshooting
