@@ -1446,10 +1446,14 @@ const FILT = Object.assign({dur: "7d", from: "", to: "", product: "", pod: "", s
 // PODs: which products each POD owns. Anything not listed is "General". Editable in Settings.
 const DEFAULT_PODS = {
   "Kaustubh": ["Real Device", "VIrtual Devices", "Integration", "Dashboard"],
-  "Varun": ["KaneAi Desktop", "HyperExecute", "Mahicleap", "KaneAi-Mobile App", "Test Manager", "Smart UI", "Analytics",
+  "Varun": ["KaneAi Desktop", "HyperExecute", "Mahicleap", "Magicleap", "KaneAi-Mobile App", "Test Manager", "Smart UI", "Analytics",
             "Accessbility Testing", "KaneAi", "A2A", "KaneAi Mobile Web", "Cypress"],
 };
 const getPods = () => store.get("pods", DEFAULT_PODS);
+(() => {   // PODs saved from Settings before Magicleap was added: add it to Varun once
+  const p = store.get("pods", null);
+  if (p && p.Varun && !p.Varun.some(x => x.toLowerCase().replace(/[^a-z0-9]/g, "") === "magicleap")){ p.Varun.push("Magicleap"); store.set("pods", p); }
+})();
 const podNames = () => [...Object.keys(getPods()), "General"];
 const prodsInPod = () => ((OV && OV.products) || []).filter(p => !FILT.pod || p.pod === FILT.pod);
 const DURS = [["7d","7 days"],["14d","14 days"],["30d","30 days"],["3m","3 months"],["tm","This month"],["lm","Last month"],["custom","Custom"]];
