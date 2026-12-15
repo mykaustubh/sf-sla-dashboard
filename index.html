@@ -1169,12 +1169,14 @@ function customerHtml(M){
   const NOT_PERSON = /rating|health|status|score|note|detail|date|flag|risk|comment|summary|plan|%/i;
   const refNames = d.refNames || {};
   const tamFields = [...(d.fields || []).map(f => ({f, rec: M.c, obj: "Case"})), ...af.map(f => ({f, rec: acc, obj: "Account"}))]
-    .filter(({f, rec}) => TAMISH.test(f.label) && rec[f.name] != null && rec[f.name] !== "");
+    .filter(({f, rec}) => TAMISH.test(f.label) && rec[f.name] != null && rec[f.name] !== ""
+      && f.type !== "boolean" && !/^(true|false)$/i.test(String(rec[f.name])));   // yes/no flags (TAM Introduction, TAM Notified) are left out
   let tamPerson = null;
   // 1) a lookup to a user (TAM / TAM Owner): the server sends the name
   for (const {f, obj} of tamFields){ const nm = refNames[`${obj}.${f.name}`]; if (f.type === "reference" && nm && !NOT_PERSON.test(f.label)){ tamPerson = {f, name: nm}; break; } }
-  // 2) otherwise a short text field that holds a name
-  if (!tamPerson) for (const {f, rec} of tamFields){
+  // 2) otherwise a short text field that holds a name, preferring "TAM Assigned" / "TAM Owner" / "TAM Name"
+  const byLabel = [...tamFields].sort((x, y) => (/assign|owner|name|manager/i.test(y.f.label) ? 1 : 0) - (/assign|owner|name|manager/i.test(x.f.label) ? 1 : 0));
+  if (!tamPerson) for (const {f, rec} of byLabel){
     const v = String(rec[f.name]);
     if (f.type !== "reference" && !NOT_PERSON.test(f.label) && v.length <= 60 && !isSfId(v) && /^[A-Za-z][A-Za-z .'-]+$/.test(v)){ tamPerson = {f, name: v}; break; }
   }
@@ -1197,7 +1199,6 @@ function customerHtml(M){
     ${row(esc(arr ? arr.label : "ARR"), arr ? esc(typeof arr.value === "number" ? money(arr.value, false) : arr.value) : "")}
     ${row(esc(tenant ? tenant.label : "Tenant"), tenant ? esc(tenant.value) : "")}
     ${row("Contact", rel.Contact ? `${link(M.c.ContactId, rel.Contact.Name)}${rel.Contact.Email ? `<br><span class="sub">${esc(rel.Contact.Email)}</span>` : ""}` : "—")}
-    ${row("Also on the thread", [...others.keys()].map(a => `<span title="${esc(a)}">${esc(nameOf(a))}</span>`).join("<br>"))}
     ${row("Account owner", rel.Account && rel.Account.Owner ? esc(rel.Account.Owner.Name) : "")}
     ${row("TAM", tamPerson ? `<span title="${esc(tamPerson.f.label)}">${esc(tamPerson.name)}</span>` : "")}
     ${tamOther.length ? `<details class="tamx"><summary>TAM details <span class="count">${tamOther.length}</span></summary>
