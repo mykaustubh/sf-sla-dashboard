@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-tam"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-arr"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -436,22 +436,63 @@ def fetch_case(ref):
 _overview_cache = {}
 
 
-def arr_field():
-    """The Account field that holds ARR: SF_ARR_FIELD, else the first currency/number field labelled ARR."""
+_ARR_LABEL = re.compile(r"\bARR\b|annual recurring revenue|recurring revenue", re.I)
+_ARR_DOUBT = re.compile(r"competit|previous|prior|target|potential|forecast|expected|\bold\b|lost|churn|delta|change|upsell|%", re.I)
+_NUM_TYPES = ("currency", "double", "int", "long")
+
+
+def account_describe():
     if _state["acc_describe"] is None:
         d = sf_get(f"/services/data/v{API_VERSION}/sobjects/Account/describe")
         _state["acc_describe"] = [{"name": f["name"], "label": f["label"], "type": f["type"], "custom": f["custom"], "rel": f.get("relationshipName")} for f in d.get("fields", [])]
-    want = os.environ.get("SF_ARR_FIELD")
-    fields = _state["acc_describe"]
+    return _state["acc_describe"]
+
+
+def arr_candidates():
+    """Every number field labelled ARR on Account and Case, with how many records have it filled in.
+    The best-filled one wins, so an empty field such as "Competition ARR" is not used by mistake."""
+    c = _state.get("arr_cands")
+    if c and time.time() - c[0] < 3600:
+        return c[1]
+    cands = []
+    for obj, fields in (("Account", account_describe()), ("Case", case_describe())):
+        for f in fields:
+            if f["type"] in _NUM_TYPES and _ARR_LABEL.search(f["label"]):
+                where = f"{f['name']} != null" + (" AND CreatedDate = LAST_N_DAYS:90" if obj == "Case" else "")
+                try:
+                    rows = soql(f"SELECT COUNT(Id) c FROM {obj} WHERE {where}")
+                    n = int((rows[0] if rows else {}).get("c") or 0)
+                except SFError:
+                    n = 0
+                cands.append({"obj": obj, "name": f["name"], "label": f["label"], "filled": n, "key": f"{obj}.{f['name']}"})
+    def score(x):
+        s_ = x["filled"]
+        if _ARR_DOUBT.search(x["label"]):
+            s_ /= 10
+        if re.fullmatch(r"\s*(account\s+)?ARR\s*", x["label"], re.I):
+            s_ *= 1.5
+        return s_
+    cands.sort(key=score, reverse=True)
+    _state["arr_cands"] = (time.time(), cands)
+    return cands
+
+
+def arr_field(choice=None):
+    """The ARR field: the one picked in Settings, else SF_ARR_FIELD, else the best-filled candidate."""
+    cands = arr_candidates()
+    want = (choice or os.environ.get("SF_ARR_FIELD") or "").strip()
     if want:
-        f = next((f for f in fields if f["name"].lower() == want.lower()), None)
-        return f
-    nums = [f for f in fields if f["type"] in ("currency", "double", "int", "long")]
-    for pat in (r"^ARR$", r"\bARR\b", r"annual recurring revenue"):
-        f = next((f for f in nums if re.search(pat, f["label"], re.I)), None)
-        if f:
-            return f
-    return None
+        obj, _, name = want.rpartition(".")
+        hit = next((c for c in cands if c["name"].lower() == name.lower() and (not obj or c["obj"] == obj)), None)
+        if hit:
+            return hit
+        for o, fields in (("Account", account_describe()), ("Case", case_describe())):
+            if obj and o != obj:
+                continue
+            f = next((f for f in fields if f["name"].lower() == name.lower()), None)
+            if f:
+                return {"obj": o, "name": f["name"], "label": f["label"], "filled": None, "key": f"{o}.{f['name']}"}
+    return cands[0] if cands else None
 
 
 def account_arr(ids, field, warnings):
@@ -525,7 +566,7 @@ def aggregate(rows, prod_name, product, arr_lookup):
     }
 
 
-def overview(start=None, end=None, product="", scope="all", refresh=False):
+def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None):
     where, start, end = period_where(start, end)
     if scope == "open":
         where.append("IsClosed = false")
@@ -536,30 +577,45 @@ def overview(start=None, end=None, product="", scope="all", refresh=False):
     except SFError as e:
         pf = None
         warnings.append(f"Case fields: {e}")
-    cached = _overview_cache.get(key) if isinstance(_overview_cache.get(key), dict) else None
-    if refresh or not cached or time.time() - cached["at"] > 180:
-        extra = f", {pf['name']}" if pf else ""
-        rows = soql(f"SELECT Id, AccountId, Account.Name, Status, IsClosed{extra} FROM Case WHERE " + " AND ".join(where))
-        cached = {"at": time.time(), "rows": rows}
-        _overview_cache[key] = cached
     try:
-        field = arr_field()
+        field = arr_field(arr)
     except SFError as e:
         field = None
-        warnings.append(f"Account fields: {e}")
+        warnings.append(f"ARR fields: {e}")
     if not field:
-        warnings.append("No ARR field found on Account. Set SF_ARR_FIELD to its API name.")
+        warnings.append("No ARR field found on Account or Case. Set SF_ARR_FIELD to its API name, or pick one in Settings.")
+    case_arr = field["name"] if field and field["obj"] == "Case" else None
+    key += "|" + (case_arr or "")
+    cached = _overview_cache.get(key) if isinstance(_overview_cache.get(key), dict) else None
+    if refresh or not cached or time.time() - cached["at"] > 180:
+        extra = (f", {pf['name']}" if pf else "") + (f", {case_arr}" if case_arr else "")
+        rows = soql(f"SELECT Id, AccountId, Account.Name, Status, IsClosed{extra} FROM Case WHERE " + " AND ".join(where) + " ORDER BY CreatedDate DESC")
+        cached = {"at": time.time(), "rows": rows}
+        _overview_cache[key] = cached
 
-    def lookup(ids):
-        missing = [i for i in ids if i not in _arr_cache or time.time() - _arr_cache[i][1] > 900]
-        if missing:
-            got = account_arr(missing, field, warnings)
-            for i in missing:
-                _arr_cache[i] = (got.get(i), time.time())
-        return {i: _arr_cache[i][0] for i in ids}
+    if case_arr:   # ARR stored on the case: use the newest case's value per account
+        per_acc = {}
+        for r in cached["rows"]:
+            v = r.get(case_arr)
+            if r.get("AccountId") and isinstance(v, (int, float)) and r["AccountId"] not in per_acc:
+                per_acc[r["AccountId"]] = v
+        lookup = lambda ids: {i: per_acc.get(i) for i in ids}
+    else:
+        def lookup(ids):
+            fk = field["name"] if field else ""
+            missing = [i for i in ids if (fk, i) not in _arr_cache or time.time() - _arr_cache[(fk, i)][1] > 900]
+            if missing:
+                got = account_arr(missing, field, warnings)
+                for i in missing:
+                    _arr_cache[(fk, i)] = (got.get(i), time.time())
+            return {i: _arr_cache[(fk, i)][0] for i in ids}
 
     data = aggregate(cached["rows"], pf["name"] if pf else None, product, lookup)
-    data.update(arrField=field, productField=pf, period={"start": start, "end": end}, scope=scope, product=product,
+    try:
+        cands = arr_candidates()
+    except SFError:
+        cands = []
+    data.update(arrField=field, arrCandidates=cands, productField=pf, period={"start": start, "end": end}, scope=scope, product=product,
                 generatedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached["at"])), warnings=warnings)
     if not pf:
         warnings.append("No Product field found on Case. Set SF_PRODUCT_FIELD to its API name to use the Product filter.")
@@ -570,29 +626,34 @@ def soql_text(v):
     return v.replace("\\", "\\\\").replace("'", "\\'")
 
 
-def account_search(q):
+def account_search(q, arr=None):
     q = (q or "").strip()
     if len(q) < 2:
         raise SFError("Type at least 2 letters of the account name.", 400)
     warnings = []
     like = soql_text(q).replace("%", "\\%").replace("_", "\\_")
     try:
-        field = arr_field()
+        field = arr_field(arr)
     except SFError:
         field = None
-    extra = f", {field['name']}" if field else ""
+    acc_f = field["name"] if field and field["obj"] == "Account" else None
+    case_f = field["name"] if field and field["obj"] == "Case" else None
+    extra = f", {acc_f}" if acc_f else ""
     rows = soql(f"SELECT Id, Name{extra} FROM Account WHERE Name LIKE '%{like}%' ORDER BY Name LIMIT 25")
     ids = [r["Id"] for r in rows]
-    counts = {}
+    counts, case_vals = {}, {}
     if ids:
         inlist = ",".join("'" + i + "'" for i in ids)
+        if case_f:
+            for r in soql(f"SELECT AccountId, {case_f} FROM Case WHERE AccountId IN ({inlist}) AND {case_f} != null ORDER BY CreatedDate DESC LIMIT 2000"):
+                case_vals.setdefault(r["AccountId"], r.get(case_f))
         for r in soql(f"SELECT AccountId, Status FROM Case WHERE IsClosed = false AND AccountId IN ({inlist})"):
             c = counts.setdefault(r["AccountId"], {"total": 0, "byStatus": {}})
             c["total"] += 1
             c["byStatus"][r["Status"]] = c["byStatus"].get(r["Status"], 0) + 1
     out = []
     for r in rows:
-        v = r.get(field["name"]) if field else None
+        v = r.get(acc_f) if acc_f else (case_vals.get(r["Id"]) if case_f else None)
         c = counts.get(r["Id"], {"total": 0, "byStatus": {}})
         out.append({"id": r["Id"], "name": r["Name"], "arr": float(v) if isinstance(v, (int, float)) else None, **c})
     return {"accounts": out, "warnings": warnings}
@@ -855,7 +916,9 @@ class Handler(BaseHTTPRequestHandler):
                         rows = [c for c in demo["cases"] if inper(c) and (g("scope") != "open" or not c["IsClosed"])]
                         arrs = {a["id"]: a["arr"] for a in demo["accounts"]}
                         data = aggregate(rows, "Product__c", g("product"), lambda ids: {i: arrs.get(i) for i in ids})
-                        data.update(arrField={"name": "ARR__c", "label": "ARR"}, productField={"name": "Product__c", "label": "Product"},
+                        data.update(arrField={"obj": "Account", "name": "ARR__c", "label": "ARR", "key": "Account.ARR__c"},
+                                    arrCandidates=[{"obj": "Account", "name": "ARR__c", "label": "ARR", "filled": 24, "key": "Account.ARR__c"},
+                                                   {"obj": "Account", "name": "Competition_ARR__c", "label": "Competition ARR", "filled": 3, "key": "Account.Competition_ARR__c"}], productField={"name": "Product__c", "label": "Product"},
                                     period={"start": st_, "end": en_}, scope=g("scope") or "all", product=g("product"),
                                     generatedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), warnings=[])
                         return self._send(200, data)
@@ -871,9 +934,9 @@ class Handler(BaseHTTPRequestHandler):
                           and (not g("status") or c["Status"] == g("status")) and inper(c) and (not g("product") or c["Product__c"] == g("product"))]
                     return self._send(200, {"cases": cs})
                 if u.path.endswith("/overview"):
-                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh"))))
+                    return self._send(200, overview(g("start"), g("end"), g("product"), g("scope") or "all", bool(g("refresh")), g("arr") or None))
                 if u.path.endswith("/account-search"):
-                    return self._send(200, account_search(g("q")))
+                    return self._send(200, account_search(g("q"), g("arr") or None))
                 return self._send(200, case_list(g("account"), g("status") or None, g("scope") or "open", g("start"), g("end"), g("product")))
             except SFError as e:
                 return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})

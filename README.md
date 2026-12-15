@@ -114,7 +114,7 @@ The server uses the first of these places that has all three Salesforce values. 
 - Click a **status count**, or an account name, to see that account's **tickets** (all statuses) in an inbox-style list.
 - Click a **ticket** to open it in the **reading pane** on the right, like Gmail. Use **j / k** for the next or previous ticket, **Esc** to close, and **⤢ Full width** to hide the list.
 - **Search by account name** in the top box (for example `kriya`), then pick an account and a ticket. Case numbers, links and Ids in the same box open the case directly.
-- The ARR field is found by label on Account (`ARR` or `Annual Recurring Revenue`). Set `SF_ARR_FIELD=<API name>` to pick one. Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
+- **ARR field**: every number field labelled ARR on Account and Case is checked, and the one filled in for the most records is used. Fields like "Competition ARR" count for less. The heading shows which field is in use. To choose one yourself, open **Settings → ARR field**, or set `SF_ARR_FIELD=Account.<API name>` or `Case.<API name>`. The case panel's ARR row uses the same field. Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
 
 ### Case view
 

@@ -130,6 +130,7 @@ dialog .db{padding:16px 18px;display:grid;gap:12px}
 dialog label{display:grid;gap:4px;font-size:12px;color:var(--text-secondary);font-weight:600}
 dialog input[type=text],dialog input[type=password],dialog textarea{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-weight:400;color:var(--text-primary);background:var(--surface-1)}
 dialog textarea{min-height:64px;resize:vertical}
+dialog select{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-weight:400;color:var(--text-primary);background:var(--surface-1)}
 dialog .df{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .check{display:flex !important;grid-template-columns:none;align-items:center;gap:8px;font-weight:400 !important;color:var(--text-primary) !important}
 .msg{font-size:12px;min-height:16px}
@@ -394,6 +395,7 @@ a.btn{text-decoration:none;display:inline-block}
       <div class="small muted">How statuses map to the “who had the case” bar. One status per line; anything not listed counts as <b>with us</b>.</div>
       <label>Statuses that mean “with customer”<textarea id="fCustomer"></textarea></label>
       <label>Statuses that mean “closed”<textarea id="fClosed"></textarea></label>
+      <label>ARR field used for the bands<select id="fArr"><option value="">Automatic (the most filled-in ARR field)</option></select></label>
       <label>ARR bands for the overview (USD, high to low, comma separated)<input type="text" id="fBands" placeholder="200000, 100000, 50000"></label>
       <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://yourcompany.atlassian.net/browse/"></label>
       <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
@@ -415,7 +417,7 @@ a.btn{text-decoration:none;display:inline-block}
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-tam";
+const PAGE_VERSION = "2026.12.15-arr";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -491,6 +493,10 @@ function openSettings(){
   $("#fClosed").value = store.get("closed", DEFAULT_CLOSED).join("\n");
   $("#fJira").value = store.get("jira", "");
   $("#fBands").value = store.get("bands", DEFAULT_BANDS).join(", ");
+  const cands = (OV && OV.arrCandidates) || [], cur = store.get("arrField", "");
+  $("#fArr").innerHTML = `<option value="">Automatic${OV && OV.arrField && !cur ? ` (now: ${esc(OV.arrField.obj)} · ${esc(OV.arrField.label)})` : ""}</option>` +
+    cands.map(c => `<option value="${esc(c.key)}" ${cur === c.key ? "selected" : ""}>${esc(c.obj)} · ${esc(c.label)} (${esc(c.name)}) · ${Number(c.filled || 0).toLocaleString()} filled</option>`).join("") +
+    (cur && !cands.some(c => c.key === cur) ? `<option selected value="${esc(cur)}">${esc(cur)}</option>` : "");
   if (!$("#fDomain").value && STATUS && STATUS.domain) $("#fDomain").value = STATUS.domain;
   $("#credMsg").textContent = ""; $("#credMsg").className = "msg";
   $("#settings").showModal();
@@ -502,8 +508,11 @@ function saveMapping(){
   store.set("jira", $("#fJira").value.trim());
   const bands = $("#fBands").value.split(/[,\s]+/).map(Number).filter(n => n > 0).sort((a,b) => b - a);
   store.set("bands", bands.length ? bands : DEFAULT_BANDS);
+  const arrBefore = store.get("arrField", ""), arrNow = $("#fArr").value;
+  store.set("arrField", arrNow);
   if (DATA) render(DATA);
-  if (OV) renderNav();
+  if (arrNow !== arrBefore) loadOverview();
+  else if (OV) renderNav();
 }
 $("#settingsBtn").onclick = openSettings;
 $("#saveMapBtn").onclick = () => { saveMapping(); const m=$("#credMsg"); m.className="msg ok"; m.textContent="Mapping saved in this browser."; };
@@ -1162,7 +1171,11 @@ function customerHtml(M){
   const d = M.d, rel = d.related || {}, acc = d.account || {}, af = d.accountFields || [];
   const base = (d.lightningUrl || "").split("/lightning/")[0];
   const link = (id, txt) => id && base && base !== "#" ? `<a href="${esc(base)}/lightning/r/${esc(id)}/view" target="_blank" rel="noopener">${esc(txt)}</a>` : esc(txt);
-  const arr = pickField(d.fields, M.c, /\bARR\b/) || pickField(af, acc, /\bARR\b/) || pickField(af, acc, /annual recurring revenue/i);
+  const ovf = OV && OV.arrField;
+  const ovv = ovf ? (ovf.obj === "Case" ? M.c[ovf.name] : acc[ovf.name]) : null;
+  const arr = (ovv != null && ovv !== "" ? {label: "ARR", value: ovv} : null)
+    || pickField(d.fields, M.c, /\bARR\b/, /competit|previous|prior|target|potential|forecast/i) || pickField(af, acc, /\bARR\b/, /competit|previous|prior|target|potential|forecast/i)
+    || pickField(af, acc, /annual recurring revenue/i);
   const tenant = pickField(d.fields, M.c, /tenant/i) || pickField(af, acc, /tenant/i);
   // TAM: show only the person's name; every other TAM field (rating, notes, account details) sits in a collapsed dropdown
   const TAMISH = /\bTAM\b|technical account manager|customer success manager|\bCSM\b/i;
@@ -1343,7 +1356,7 @@ function periodLabel(){
 const iso = x => x.toISOString().replace(/\.\d{3}Z$/, "Z");
 function qs(forCases){
   const [f, t] = periodRange();
-  return `start=${encodeURIComponent(iso(f))}${t ? "&end=" + encodeURIComponent(iso(t)) : ""}${FILT.product ? "&product=" + encodeURIComponent(FILT.product) : ""}${forCases ? "" : "&scope=" + FILT.scope}`;
+  return `start=${encodeURIComponent(iso(f))}${t ? "&end=" + encodeURIComponent(iso(t)) : ""}${FILT.product ? "&product=" + encodeURIComponent(FILT.product) : ""}${forCases ? "" : "&scope=" + FILT.scope}${store.get("arrField", "") ? "&arr=" + encodeURIComponent(store.get("arrField", "")) : ""}`;
 }
 function filterBar(){ return ""; }   // Duration and Product live in the top bar; all statuses are always included
 function renderTopProd(){
@@ -1436,7 +1449,7 @@ async function searchAccounts(q){
   NAV = {level: "search", q};
   $("#nav").innerHTML = crumbs() + `<div class="card pad"><div class="skeleton"></div></div>`;
   try{
-    const r = await api("/sf-sla/api/account-search?q=" + encodeURIComponent(q));
+    const r = await api("/sf-sla/api/account-search?q=" + encodeURIComponent(q) + (store.get("arrField", "") ? "&arr=" + encodeURIComponent(store.get("arrField", "")) : ""));
     NAV.results = r.accounts;
     renderNav();
   }catch(e){ $("#nav").innerHTML = crumbs() + `<div class="banner bad">${esc(e.message)}</div>`; }
@@ -1483,7 +1496,7 @@ function homeHtml(){
   return `
     ${filterBar()}
     <div class="h1">Tickets by customer ARR</div>
-    <div class="hsub">${total.toLocaleString()} ${Wt()} created ${esc(periodLabel())}${FILT.product ? ` · <b>${esc(FILT.product)}</b>` : ""} · ${acc.length} accounts · ARR from <b>${esc(OV.arrField ? OV.arrField.label : "—")}</b>
+    <div class="hsub">${total.toLocaleString()} ${Wt()} created ${esc(periodLabel())}${FILT.product ? ` · <b>${esc(FILT.product)}</b>` : ""} · ${acc.length} accounts · ARR from <b title="${esc(OV.arrField ? OV.arrField.obj + "." + OV.arrField.name : "")}">${esc(OV.arrField ? `${OV.arrField.obj} · ${OV.arrField.label}` : "—")}</b>
       · updated ${ago(OV.generatedAt)} ago <button class="btn sm" id="ovRefresh">↻ Refresh</button></div>
     <div class="tiles">
       <button class="tile ${selBand === 0 ? "sel" : ""}" data-band="0"><div class="k">${esc(hi.label)} customers</div><div class="v">${hi.tickets}</div><div class="s">tickets · ${hi.accounts} accounts</div></button>
