@@ -351,6 +351,108 @@ a.btn{text-decoration:none;display:inline-block}
 .fchip button:hover{background:rgba(255,255,255,.4)}
 .fchip.st-esc{background:#ba0517}.fchip.st-acr{background:#a96404}.fchip.st-prog{background:#0176d3}.fchip.st-open{background:#3e3e3c}.fchip.st-hold{background:#747474}.fchip.st-call{background:#6a4ce2}
 .fchip.all{background:var(--surface-2);color:var(--text-secondary);border:1px solid var(--border);padding-right:12px}
+
+/* ===== analytics home ===== */
+.viz-root{--c-esc:#c23934;--c-acr:#dd7a01;--c-withus:#1b6ec2;--c-closed:#2e844a;--c-prog:#0176d3;--c-open:#3e3e3c;--c-call:#6a4ce2;--c-hold:#8a8a8a;--c-other:#706e6b;--c-run:#b6c2d1;--grid:#ececec}
+@media (prefers-color-scheme: dark){:root:where(:not([data-theme="light"])) .viz-root{--c-esc:#ff6b61;--c-acr:#f29b38;--c-withus:#4a9be8;--c-closed:#45b26b;--c-prog:#4a9be8;--c-open:#bdbdbd;--c-call:#9887ef;--c-hold:#8a8a8a;--c-other:#9a9a9a;--c-run:#4b5563;--grid:#2b2b2b}}
+.t-esc{color:var(--c-esc)}.t-acr{color:var(--c-acr)}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:2px 0 14px}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--brand)}
+.dtitle{font-size:24px;font-weight:750;letter-spacing:-.4px;margin:2px 0 4px}
+.dash-head .dsub{font-size:13px;color:var(--text-secondary)}
+.dh-right{display:flex;gap:10px;align-items:center}
+.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:8px 12px;border:1px dashed var(--brand);border-radius:12px;background:var(--brand-soft);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{position:relative;text-align:left;font:inherit;color:inherit;background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:14px 16px 0;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;min-height:132px;transition:box-shadow .15s,border-color .15s,transform .15s}
+.kpi:hover{box-shadow:0 8px 24px rgba(16,24,40,.08);transform:translateY(-1px)}
+.kpi.static{cursor:default}.kpi.static:hover{transform:none}
+.kpi.sel{border-color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand),0 8px 24px rgba(1,68,134,.12)}
+.kpi.hero{grid-column:span 2;background:linear-gradient(135deg,var(--surface-1) 55%,var(--brand-soft))}
+.kpi .k{font-size:12.5px;font-weight:600;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.8px;margin-top:4px;line-height:1.1}
+.kpi.hero .v{font-size:52px;letter-spacing:-1.5px}
+.kfoot{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;margin:4px 0 8px;font-size:12px;min-height:16px}
+.vs{color:var(--text-muted);font-size:11.5px}
+.delta{font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+.delta.good{color:var(--good-ink)}.delta.bad{color:var(--bad-ink)}.delta.flat{color:var(--text-secondary);font-weight:600}
+.spark{display:block;width:calc(100% + 32px);margin:auto -16px 0;height:34px}
+.spark.big{height:56px}
+.kpi .sbar.thin{margin:auto 0 16px;width:100%}
+.dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.dcard{display:flex;flex-direction:column;border-radius:14px;min-width:0}
+.filtered .acc-list{gap:6px}.filtered .acc{padding:8px 14px;border-radius:10px}.filtered .acc .tot{font-size:16px}
+.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px 6px}
+.dh h3{margin:0;font-size:14.5px;font-weight:700}
+.dh .dsub{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.pad2{padding:6px 16px 16px}
+.chart{padding:0 6px 8px;min-height:230px}
+.chart .ax{font-size:11px;fill:var(--text-muted);font-variant-numeric:tabular-nums}
+.chart .ax.strong{fill:var(--text-secondary);font-weight:600}
+.chart .halo{paint-order:stroke;stroke:var(--surface-1);stroke-width:4px;stroke-linejoin:round}
+.chart .hit{fill:transparent;cursor:default}
+.chart .hit:hover{fill:var(--text-primary);fill-opacity:.05}
+.legend2{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 16px 2px}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);border:0;background:none;padding:2px 0;font-family:inherit;cursor:default}
+button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{color:var(--text-primary);font-weight:700}
+.lg i,.bname i,.sname i,.aname small i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.sbar{display:flex;gap:2px;overflow:hidden}
+.sbar i{display:block;min-width:2px}
+.sbar.thin{height:8px;border-radius:999px}
+.sbar.mid{height:14px;border-radius:4px}
+.sbar.tall{height:28px;margin:2px 0 12px}
+.sbar.tall i{border-radius:4px;display:flex;align-items:center;padding-left:8px;cursor:pointer;transition:opacity .15s}
+.sbar.tall i span{font-size:11.5px;font-weight:700;color:#fff;font-style:normal;white-space:nowrap}
+.sbar i.dim,.dim{opacity:.35}
+.blist,.slist,.plist{display:grid;gap:4px}
+.brow,.srow,.prow{display:grid;align-items:center;gap:10px;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:7px 8px;border-radius:8px;cursor:pointer;transition:background .12s,opacity .15s}
+.brow{grid-template-columns:minmax(110px,1fr) minmax(60px,1.2fr) auto}
+.srow{grid-template-columns:1fr auto 44px}
+.prow{grid-template-columns:minmax(80px,1fr) minmax(50px,1fr) auto}
+.brow:hover,.srow:hover,.prow:hover{background:var(--surface-2)}
+.brow.on,.srow.on,.prow.on{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+.bname,.sname{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;min-width:0}
+.sname{font-weight:500}
+.bbar,.pb{height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.bbar i,.pb i{display:block;height:100%;border-radius:999px}
+.pb i{background:var(--brand)}
+.bnum{text-align:right;line-height:1.15}.bnum b{font-size:15px}.bnum small{display:block;font-size:11px;color:var(--text-muted)}
+.pname{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.atable{padding:2px 16px 14px}
+.arow{display:grid;grid-template-columns:minmax(140px,1.3fr) minmax(90px,1.6fr) 44px 44px 56px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.arow:last-of-type{border-bottom:0}
+.arow.ahead{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;padding-top:0}
+.aname{display:grid;min-width:0}
+.aname .nm{border:0;background:none;padding:0;font:inherit;font-weight:650;text-align:left;color:var(--text-primary);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aname .nm:hover{color:var(--brand);text-decoration:underline}
+.aname small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-muted)}
+.alegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}
+.sla-top{display:flex;align-items:center;gap:14px;margin:2px 0 12px}
+.hero2{font-size:38px;font-weight:750;letter-spacing:-1px}
+.slarow{margin-bottom:12px}
+.slahead{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.slanums{margin-top:4px}
+.heat{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:3px;align-items:center}
+.heat i{display:block;aspect-ratio:1/1;border-radius:3px;min-height:10px}
+.heat i:hover{outline:2px solid var(--text-primary);outline-offset:-1px}
+.hl{font-size:11px;color:var(--text-muted)}
+.hx{font-size:10px;color:var(--text-muted);text-align:left}
+.heat-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ramp{display:inline-flex;align-items:center;gap:3px}.ramp i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.olist{display:grid;gap:8px}
+.orow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 64px;gap:10px;align-items:center;font-size:13px}
+.oname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob{display:flex;align-items:center;gap:8px}
+.onum{font-size:12.5px;font-variant-numeric:tabular-nums}
+.hist{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:170px;padding-top:8px}
+.hcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.hcol i{display:block;width:min(24px,80%);background:var(--c-closed);border-radius:4px 4px 0 0;min-height:2px}
+.hv{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.hlab{font-size:11px;color:var(--text-muted);white-space:nowrap}
+@container nav (max-width: 1300px){ .kpis{grid-template-columns:repeat(4,minmax(0,1fr))} .c8,.c7,.c6,.c5,.c4{grid-column:span 6} .c3{grid-column:span 6} }
+@container nav (max-width: 820px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi.hero{grid-column:span 2} .c8,.c7,.c6,.c5,.c4,.c3{grid-column:span 12} .arow{grid-template-columns:minmax(110px,1fr) minmax(60px,1fr) 36px 36px 44px;gap:8px} }
+@media (prefers-reduced-motion: reduce){ .kpi,.sbar.tall i,.brow,.srow,.prow{transition:none} }
 @media (max-width:1100px){.cols{grid-template-columns:1fr}.brief-grid{grid-template-columns:1fr}.msg-row{max-width:100%}}
 </style>
 </head>
@@ -417,7 +519,7 @@ a.btn{text-decoration:none;display:inline-block}
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-arr";
+const PAGE_VERSION = "2026.12.15-analytics";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -1321,7 +1423,7 @@ function bindBrief(M){
 const DEFAULT_BANDS = [200000, 100000, 50000];
 const BAND_COLORS = ["#0b3a75", "#1f6fd1", "#5a9ae6", "#a6c8f2", "#c9c9c9"];   // ordered high → low ARR, grey = no ARR
 let OV = null, NAV = {level: "home"}, OPEN_CASE = null, CASES = null;
-const HOME = {band: 0, stf: null, filter: "", sort: "arr"};
+const HOME = {band: null, stf: null, filter: "", sort: "arr", volBy: "band"};
 const FILT = Object.assign({dur: "7d", from: "", to: "", product: "", scope: "all"}, store.get("filt", {}));
 const DURS = [["7d","7 days"],["14d","14 days"],["30d","30 days"],["3m","3 months"],["tm","This month"],["lm","Last month"],["custom","Custom"]];
 FILT.scope = "all";   // every status, always
@@ -1482,49 +1584,336 @@ function renderNav(){
   bindNav();
 }
 
-function homeHtml(){
+// =====================================================================
+// Analytics home: KPIs, volume, ARR bands, attention list, status, SLA,
+// arrival heatmap, owners, products, time to close. Band and status
+// selections cross-filter every chart (Duration and Product come from the top bar).
+// =====================================================================
+const CLS4 = [["esc", "Escalated", "var(--c-esc)"], ["acr", "Awaiting customer", "var(--c-acr)"], ["withus", "With us", "var(--c-withus)"], ["closed", "Closed", "var(--c-closed)"]];
+const CLS4_COLOR = Object.fromEntries(CLS4.map(([k, , c]) => [k, c]));
+function cls4(st){ const c = stClass(st); return c === "st-closed" ? "closed" : c === "st-esc" ? "esc" : c === "st-acr" ? "acr" : "withus"; }
+const ST_COLOR = {"st-closed": "var(--c-closed)", "st-esc": "var(--c-esc)", "st-acr": "var(--c-acr)", "st-prog": "var(--c-prog)",
+  "st-open": "var(--c-open)", "st-call": "var(--c-call)", "st-hold": "var(--c-hold)", "st-other": "var(--c-other)"};
+const HEAT = ["#e9f1fc", "#cfe0f7", "#a8c8f0", "#78a8e6", "#4a84d6", "#2563c0", "#0b3a75"];
+const fmtN = n => n == null ? "—" : n >= 1e4 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K" : n.toLocaleString();
+function fmtM(m){ if (m == null) return "—"; if (m < 60) return Math.round(m) + "m"; if (m < 1440) return (m / 60).toFixed(m < 600 ? 1 : 0).replace(/\.0$/, "") + "h"; return (m / 1440).toFixed(m < 14400 ? 1 : 0).replace(/\.0$/, "") + "d"; }
+const pctS = (a, b) => b ? Math.round(a / b * 100) + "%" : "0%";
+
+function buckets(){
+  const [f, t0] = periodRange(); const t = t0 || new Date();
+  const days = (t - f) / 864e5;
+  const unit = days <= 45 ? "day" : days <= 190 ? "week" : "month";
+  const start = new Date(f); start.setHours(0, 0, 0, 0);
+  if (unit === "week") start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  if (unit === "month") start.setDate(1);
+  const list = []; const d = new Date(start);
+  while (d < t && list.length < 400){ list.push(new Date(d)); if (unit === "day") d.setDate(d.getDate() + 1); else if (unit === "week") d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1); }
+  const idx = ms => unit === "month" ? (() => { const x = new Date(ms); return (x.getFullYear() - start.getFullYear()) * 12 + x.getMonth() - start.getMonth(); })()
+    : Math.floor((ms - start) / (unit === "day" ? 864e5 : 7 * 864e5));
+  const label = x => unit === "month" ? x.toLocaleDateString(undefined, {month: "short", year: "2-digit"}) : x.toLocaleDateString(undefined, {day: "numeric", month: "short"});
+  const per = {day: "day", week: "week", month: "month"}[unit];
+  return {unit, per, list, idx, label};
+}
+
+function dashData(){
+  const S = OV.series || {cases: [], owners: [], priorities: []};
   const B = bands();
-  const acc = OV.accounts;
-  const stats = B.map(b => { const as = acc.filter(a => inBand(a, b)); return {...b, accounts: as.length, tickets: as.reduce((s, a) => s + a.total, 0)}; });
-  const total = OV.openCases;
-  const tot = st => acc.reduce((s, a) => s + (a.byStatus[st] || 0), 0);
-  const esc_ = OV.statuses.filter(s => stClass(s) === "st-esc").reduce((s, st) => s + tot(st), 0);
-  const acr = OV.statuses.filter(s => stClass(s) === "st-acr").reduce((s, st) => s + tot(st), 0);
-  const hi = stats[0];
-  const selBand = HOME.band, stf = HOME.stf;
-  const stfOn = (kind, key) => stf && stf.kind === kind && stf.key === key;
+  const accBand = OV.accounts.map(a => B.findIndex(b => inBand(a, b)));
+  const stC = OV.statuses.map(cls4);
+  const stCl = OV.statuses.map(stClass);
+  const stOk = OV.statuses.map(st => stMatch(st));
+  const inB = r => HOME.band == null || accBand[r[0]] === HOME.band;
+  const inS = r => !HOME.stf || stOk[r[1]];
+  const all = S.cases;
+  return {S, B, accBand, stC, stCl, all, bk: buckets(),
+    sel: all.filter(r => inB(r) && inS(r)), noBand: all.filter(inS), noStatus: all.filter(inB)};
+}
+
+function metrics(rows, D){
+  let open = 0, esc = 0, acr = 0; const close = [];
+  rows.forEach(r => { const c = D.stC[r[1]]; if (c !== "closed") open++; if (c === "esc") esc++; if (c === "acr") acr++; if (r[3] >= 0 && r[2] >= 0) close.push(r[3] - r[2]); });
+  close.sort((a, b) => a - b);
+  const q = p => close.length ? close[Math.min(close.length - 1, Math.floor(close.length * p))] : null;
+  return {total: rows.length, open, esc, acr, close, median: q(.5), p90: q(.9)};
+}
+function prevMetrics(D){
+  const P = OV.prev; if (!P) return null;
+  let total = 0, open = 0, esc = 0, acr = 0;
+  P.accounts.forEach(a => {
+    if (HOME.band != null && !inBand(a, D.B[HOME.band])) return;
+    Object.entries(a.byStatus).forEach(([st, n]) => { if (HOME.stf && !stMatch(st)) return; total += n; const c = cls4(st); if (c !== "closed") open += n; if (c === "esc") esc += n; if (c === "acr") acr += n; });
+  });
+  return {total, open, esc, acr, median: HOME.band == null && !HOME.stf ? P.medianCloseMin : null};
+}
+function slaSum(list){ let met = 0, vio = 0, run = 0; (list || []).forEach(x => { met += x.met; vio += x.violated; run += x.open; }); return {met, vio, run, pct: met + vio ? met / (met + vio) * 100 : null}; }
+function perBucket(rows, D, pick){ const v = new Array(D.bk.list.length).fill(0); rows.forEach(r => { if (pick && !pick(r)) return; const i = D.bk.idx(r[2] * 60000); if (i >= 0 && i < v.length) v[i]++; }); return v; }
+function medianPerBucket(rows, D){
+  const b = D.bk.list.map(() => []);
+  rows.forEach(r => { if (r[3] < 0) return; const i = D.bk.idx(r[2] * 60000); if (i >= 0 && i < b.length) b[i].push(r[3] - r[2]); });
+  return b.map(x => { if (!x.length) return null; x.sort((p, q) => p - q); return x[x.length >> 1]; });
+}
+
+function deltaHtml(cur, prev, good, fmt){
+  if (prev == null || cur == null) return `<span class="delta flat">no earlier data</span>`;
+  if (prev === 0) return cur ? `<span class="delta flat">new this period</span>` : `<span class="delta flat">● no change</span>`;
+  const pct = (cur - prev) / prev * 100;
+  if (Math.abs(pct) < 0.5) return `<span class="delta flat" title="Previous period: ${esc(fmt ? fmt(prev) : prev)}">● no change</span>`;
+  const up = pct > 0;
+  const cls = !good ? "flat" : (up === (good === "up")) ? "good" : "bad";
+  const a = Math.abs(pct);
+  return `<span class="delta ${cls}" title="Previous period: ${esc(fmt ? fmt(prev) : fmtN(prev))}">${up ? "▲" : "▼"} ${a < 10 ? a.toFixed(1) : Math.round(a)}%</span>`;
+}
+
+function spark(vals, color, big){
+  const n = vals.length; if (n < 2) return "";
+  const w = 200, h = big ? 56 : 34, pad = 3;
+  const nums = vals.filter(v => v != null); if (!nums.length) return "";
+  const max = Math.max(1, ...nums);
+  const x = i => i / (n - 1) * w, y = v => h - pad - (v / max) * (h - pad * 2);
+  let d = "", area = "", started = false, first = null, last = null;
+  vals.forEach((v, i) => { if (v == null){ started = false; return; } d += (started ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); started = true; if (first == null) first = i; last = i; });
+  vals.forEach((v, i) => { if (v != null) area += (area ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); });
+  area += `L${x(last).toFixed(1)} ${h}L${x(first).toFixed(1)} ${h}Z`;
+  return `<svg class="spark ${big ? "big" : ""}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${area}" fill="${color}" opacity=".1"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function card(cls, title, sub, body, right){
+  return `<section class="card dcard ${cls}"><header class="dh"><div><h3>${title}</h3>${sub ? `<div class="dsub">${sub}</div>` : ""}</div>${right ? `<div class="dright">${right}</div>` : ""}</header>${body}</section>`;
+}
+
+function homeHtml(){
+  const D = dashData(); window.__D = D;
+  const m = metrics(D.sel, D), p = prevMetrics(D);
+  const sla = slaSum(OV.sla), psla = slaSum(OV.prevSla);
+  const [pf, pt] = [OV.prev && sfDate(OV.prev.start), OV.prev && sfDate(OV.prev.end)];
+  const prevLbl = pf ? `${pf.toLocaleDateString(undefined, {day: "numeric", month: "short"})} – ${new Date(pt - 1).toLocaleDateString(undefined, {day: "numeric", month: "short"})}` : "";
+  const per = D.bk.per;
+  const sp = pick => perBucket(D.sel, D, pick);
+  const band = HOME.band != null ? D.B[HOME.band] : null;
+  const f = HOME.stf;
+  const fLabel = f ? (f.kind === "status" ? shortSt(f.key) : {"st-esc": "Escalated", "st-acr": "Awaiting customer (ACR)", "open": "Still open"}[f.key]) : "";
+  const vs = `<span class="vs" title="Previous period: ${esc(prevLbl)}">vs prev. period</span>`;
+  const kpi = o => `<button class="kpi ${o.cls || ""} ${o.on ? "sel" : ""}" ${o.attr || ""} aria-pressed="${o.on ? "true" : "false"}">
+      <div class="k">${o.label}</div><div class="v">${o.value}</div><div class="kfoot">${o.delta || ""}${o.delta ? vs : ""}</div>${o.spark || ""}</button>`;
+  const slaBar = sla.met + sla.vio + sla.run ? `<div class="sbar thin" aria-hidden="true">${[["met", sla.met, "var(--c-closed)"], ["vio", sla.vio, "var(--c-esc)"], ["run", sla.run, "var(--c-run)"]]
+      .filter(x => x[1]).map(x => `<i style="flex:${x[1]};background:${x[2]}"></i>`).join("")}</div>` : "";
+  const kpis = [
+    kpi({cls: "hero", label: `Tickets created${band ? " · " + esc(band.label) : ""}${f ? " · " + esc(fLabel) : ""}`, value: fmtN(m.total), delta: deltaHtml(m.total, p && p.total, null),
+      spark: spark(sp(), "var(--brand)", true), attr: `data-tile="all" title="Clear filters"`}),
+    kpi({label: "Still open", value: fmtN(m.open), delta: deltaHtml(m.open, p && p.open, "down"), spark: spark(sp(r => D.stC[r[1]] !== "closed"), "var(--c-withus)"),
+      attr: `data-tile="open"`, on: f && f.key === "open"}),
+    kpi({label: "Escalated", value: `<span class="t-esc">${fmtN(m.esc)}</span>`, delta: deltaHtml(m.esc, p && p.esc, "down"), spark: spark(sp(r => D.stC[r[1]] === "esc"), "var(--c-esc)"),
+      attr: `data-tile="st-esc"`, on: f && f.key === "st-esc"}),
+    kpi({label: "Awaiting customer", value: `<span class="t-acr">${fmtN(m.acr)}</span>`, delta: deltaHtml(m.acr, p && p.acr, null), spark: spark(sp(r => D.stC[r[1]] === "acr"), "var(--c-acr)"),
+      attr: `data-tile="st-acr"`, on: f && f.key === "st-acr"}),
+    kpi({cls: "static", label: "Median time to close", value: fmtM(m.median), delta: deltaHtml(m.median, p && p.median, "down", fmtM),
+      spark: spark(medianPerBucket(D.sel, D), "var(--c-closed)"), attr: `tabindex="-1" title="Closed tickets in this period: median ${fmtM(m.median)}, 90th percentile ${fmtM(m.p90)}"`}),
+    kpi({cls: "static", label: "SLA met", value: sla.pct == null ? "—" : sla.pct.toFixed(sla.pct > 99.5 ? 0 : 1) + "%", delta: deltaHtml(sla.pct, psla.pct, "up", v => v.toFixed(1) + "%"),
+      spark: slaBar, attr: `tabindex="-1" title="Milestones met ${sla.met}, violated ${sla.vio}, still running ${sla.run}. Duration and product only."`}),
+  ].join("");
+
+  const selbar = band || f ? `<div class="selbar"><span class="muted">Filtered by</span>
+      ${band ? `<span class="fchip"><span class="sq" style="background:${band.color}"></span>ARR ${esc(band.label)}<button data-clear="band" title="Clear">✕</button></span>` : ""}
+      ${f ? `<span class="fchip ${f.kind === "status" ? stClass(f.key) : f.key}">${esc(fLabel)}<button data-clear="stf" title="Clear">✕</button></span>` : ""}
+      <button class="linkbtn" data-clearall>Clear all</button><span class="muted small">Every chart below follows this.</span></div>` : "";
+
+  const volRight = `<span class="seg2">${[["band", "ARR band"], ["status", "Status"]].map(([k, l]) => `<button data-volby="${k}" class="${(HOME.volBy || "band") === k ? "on" : ""}">${l}</button>`).join("")}</span>`;
+  const volLegend = (HOME.volBy || "band") === "band"
+    ? D.B.map(b => `<button class="lg ${HOME.band === b.idx ? "on" : ""}" data-band="${b.idx}"><i style="background:${b.color}"></i>${esc(b.label)}</button>`).join("")
+    : CLS4.map(([k, l, c]) => `<span class="lg"><i style="background:${c}"></i>${l}</span>`).join("");
+
   return `
-    ${filterBar()}
-    <div class="h1">Tickets by customer ARR</div>
-    <div class="hsub">${total.toLocaleString()} ${Wt()} created ${esc(periodLabel())}${FILT.product ? ` · <b>${esc(FILT.product)}</b>` : ""} · ${acc.length} accounts · ARR from <b title="${esc(OV.arrField ? OV.arrField.obj + "." + OV.arrField.name : "")}">${esc(OV.arrField ? `${OV.arrField.obj} · ${OV.arrField.label}` : "—")}</b>
-      · updated ${ago(OV.generatedAt)} ago <button class="btn sm" id="ovRefresh">↻ Refresh</button></div>
-    <div class="tiles">
-      <button class="tile ${selBand === 0 ? "sel" : ""}" data-band="0"><div class="k">${esc(hi.label)} customers</div><div class="v">${hi.tickets}</div><div class="s">tickets · ${hi.accounts} accounts</div></button>
-      <button class="tile ${selBand == null && !stf ? "sel" : ""}" data-tile="all"><div class="k">All ${Wt()}</div><div class="v">${total}</div><div class="s">${acc.length} accounts</div></button>
-      <button class="tile ${stfOn("class", "st-esc") ? "sel" : ""}" data-tile="st-esc"><div class="k">Escalated</div><div class="v" style="color:var(--bad-ink)">${esc_}</div><div class="s">${total ? Math.round(esc_/total*100) : 0}% of ${Wt()}</div></button>
-      <button class="tile ${stfOn("class", "st-acr") ? "sel" : ""}" data-tile="st-acr"><div class="k">Awaiting customer (ACR)</div><div class="v" style="color:var(--warn-ink)">${acr}</div><div class="s">ball with the customer</div></button>
-    </div>
-    <div class="card donut-card">
-      <div class="donut ${selBand != null ? "has-sel" : ""}" id="donut">${donutSvg(stats, total)}</div>
-      <div>
-        <table class="legend-t"><thead><tr><th>ARR band</th><th style="text-align:right">Tickets</th><th style="text-align:right">Accounts</th><th style="width:30%">Share</th></tr></thead>
-        <tbody>${stats.map(b => `<tr class="row ${selBand === b.idx ? "sel" : ""}" data-band="${b.idx}">
-          <td><span class="band"><span class="sq" style="background:${b.color}"></span>${esc(b.label)}${selBand === b.idx ? `<span class="selmark">Selected</span>` : ""}</span></td>
-          <td style="text-align:right;font-weight:750">${b.tickets}</td><td style="text-align:right">${b.accounts}</td>
-          <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${total ? b.tickets/total*100 : 0}%;background:${b.color}"></i></div><span class="small muted" style="width:34px;text-align:right">${total ? Math.round(b.tickets/total*100) : 0}%</span></div></td></tr>`).join("")}</tbody></table>
-        <div class="small muted" style="margin-top:6px">Click a slice, band, tile or status to filter the accounts below. Click it again to clear.</div>
-      </div>
-    </div>
-    <div class="card pad" style="margin-top:14px">
-      <div style="font-weight:700;margin-bottom:10px">Status mix (all ${Wt()} in this period)</div>
-      <div class="stchips">${OV.statuses.map(st => `<button class="stc ${stClass(st)} ${stfOn("status", st) ? "on" : ""}" data-stf="${esc(st)}" title="Filter accounts with ${esc(st)} tickets"><b>${tot(st)}</b>${esc(shortSt(st))}</button>`).join("")}</div>
-    </div>
-    ${filteredHtml(B)}`;
+  <div class="dash-head">
+    <div><div class="eyebrow">Support analytics</div><h1 class="dtitle">Tickets created ${esc(periodLabel())}${FILT.product ? ` · ${esc(FILT.product)}` : ""}</h1>
+      <div class="dsub">${OV.accounts.length} accounts · compared with ${esc(prevLbl)} · ARR from <b title="${esc(OV.arrField ? OV.arrField.obj + "." + OV.arrField.name : "")}">${esc(OV.arrField ? `${OV.arrField.obj} · ${OV.arrField.label}` : "—")}</b></div></div>
+    <div class="dh-right"><span class="small muted">Updated ${ago(OV.generatedAt)} ago</span><button class="btn sm" id="ovRefresh">↻ Refresh</button></div>
+  </div>
+  ${selbar}
+  <div class="kpis">${kpis}</div>
+  <div class="dash">
+    ${card("c8", "Ticket volume", `Tickets created per ${per}, stacked by ${(HOME.volBy || "band") === "band" ? "customer ARR band" : "current status"}`,
+      `<div class="legend2">${volLegend}</div><div class="chart" id="volChart" role="img" aria-label="Ticket volume per ${per}"></div>`, volRight)}
+    ${card("c4", "Customers by ARR", "Tickets and accounts per ARR band · click to filter", bandPanel(D))}
+    ${card("c7", "Needs attention", "Accounts with open tickets, weighted by ARR, escalations and age", attentionPanel(D))}
+    ${card("c5", "Status mix", `${fmtN(D.noStatus.length)} tickets · click a status to filter`, statusPanel(D))}
+    ${card("c7", "When tickets arrive", "Tickets created by weekday and hour (your time zone)", heatPanel(D))}
+    ${card("c5", "SLA compliance", "Milestones on tickets created in this period · follows Duration and Product", slaPanel())}
+    ${card("c6", "Owner workload", "Tickets per case owner, by current status", ownerPanel(D))}
+    ${card("c3", "Products", FILT.product ? "Click again to show all" : "Click to filter the page", productPanel())}
+    ${card("c3", "Time to close", `${fmtN(m.close.length)} closed · median ${fmtM(m.median)} · 90% within ${fmtM(m.p90)}`, closePanel(m))}
+  </div>
+  ${filteredHtml(D.B)}`;
+}
+
+function bandPanel(D){
+  const rows = D.B.map(b => ({b, t: 0, accs: new Set(), esc: 0}));
+  D.noBand.forEach(r => { const i = D.accBand[r[0]]; if (i < 0) return; rows[i].t++; rows[i].accs.add(r[0]); if (D.stC[r[1]] === "esc") rows[i].esc++; });
+  const tot = rows.reduce((s, x) => s + x.t, 0) || 1;
+  const strip = `<div class="sbar tall" role="img" aria-label="Share of tickets by ARR band">${rows.filter(x => x.t).map(x => {
+      const w = x.t / tot * 100;
+      return `<i style="flex:${x.t};background:${x.b.color}" class="${HOME.band != null && HOME.band !== x.b.idx ? "dim" : ""}" data-band="${x.b.idx}" data-tip="${esc(x.b.label)}|${x.t} tickets · ${Math.round(w)}%">${w >= 9 ? `<span style="color:${x.b.idx >= 2 ? "#0b2545" : "#fff"}">${Math.round(w)}%</span>` : ""}</i>`; }).join("")}</div>`;
+  const max = Math.max(1, ...rows.map(x => x.t));
+  return `<div class="pad2">${strip}
+    <div class="blist">${rows.map(x => `<button class="brow ${HOME.band === x.b.idx ? "on" : ""} ${HOME.band != null && HOME.band !== x.b.idx ? "dim" : ""}" data-band="${x.b.idx}">
+      <span class="bname"><i style="background:${x.b.color}"></i>${esc(x.b.label)}</span>
+      <span class="bbar"><i style="width:${x.t / max * 100}%;background:${x.b.color}"></i></span>
+      <span class="bnum"><b>${fmtN(x.t)}</b><small>${x.accs.size} acct${x.accs.size === 1 ? "" : "s"}${x.esc ? ` · <span class="t-esc">${x.esc} esc</span>` : ""}</small></span></button>`).join("")}</div></div>`;
+}
+
+function attentionPanel(D){
+  const W = [3, 2, 1.5, 1, 1];
+  const now = Date.now() / 60000;
+  const by = new Map();
+  D.sel.forEach(r => {
+    const c = D.stC[r[1]]; if (c === "closed") return;
+    const x = by.get(r[0]) || {i: r[0], esc: 0, acr: 0, withus: 0, oldest: Infinity};
+    x[c]++; x.oldest = Math.min(x.oldest, r[2]); by.set(r[0], x);
+  });
+  const list = [...by.values()].map(x => ({...x, open: x.esc + x.acr + x.withus,
+      score: (x.esc * 4 + x.withus * 2 + x.acr * .5 + Math.min(30, (now - x.oldest) / 1440) * .2) * (W[D.accBand[x.i]] ?? 1)}))
+    .sort((a, b) => b.score - a.score).slice(0, 8);
+  if (!list.length) return `<div class="empty" style="padding:28px">No open tickets for this selection.</div>`;
+  const max = Math.max(...list.map(x => x.open));
+  return `<div class="atable" role="table">
+    <div class="arow ahead" role="row"><span>Account</span><span>Open tickets</span><span class="num">Esc.</span><span class="num">Open</span><span class="num">Oldest</span></div>
+    ${list.map(x => { const a = OV.accounts[x.i]; const b = D.B[D.accBand[x.i]];
+      return `<div class="arow" role="row">
+        <span class="aname"><button class="nm" data-acc="${esc(a.id)}" title="${esc(a.name)}">${esc(a.name)}</button><small><i style="background:${b ? b.color : "#ccc"}"></i>${a.arr != null ? "ARR " + money(a.arr) : "No ARR"}</small></span>
+        <span class="sbar thin abar" style="width:${Math.max(8, x.open / max * 100)}%" data-tip="${esc(a.name)}|${x.esc} escalated · ${x.withus} with us · ${x.acr} awaiting customer">
+          ${[["esc", x.esc], ["withus", x.withus], ["acr", x.acr]].filter(y => y[1]).map(([k, v]) => `<i style="flex:${v};background:${CLS4_COLOR[k]}"></i>`).join("")}</span>
+        <span class="num ${x.esc ? "t-esc" : "muted"}"><b>${x.esc}</b></span><span class="num"><b>${x.open}</b></span><span class="num muted">${fmtM(now - x.oldest)}</span></div>`; }).join("")}
+    <div class="alegend">${CLS4.slice(0, 3).map(([, l, c]) => `<span class="lg"><i style="background:${c}"></i>${l}</span>`).join("")}</div></div>`;
+}
+
+function statusPanel(D){
+  const cnt = OV.statuses.map(() => 0);
+  D.noStatus.forEach(r => cnt[r[1]]++);
+  const tot = cnt.reduce((s, v) => s + v, 0) || 1;
+  const seen = {};
+  const items = OV.statuses.map((st, i) => { const cl = stClass(st); seen[cl] = (seen[cl] || 0) + 1;
+      return {st, i, n: cnt[i], color: ST_COLOR[cl] || "var(--c-other)", alt: seen[cl] > 1}; }).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const isOn = st => HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st;
+  const dimOf = st => HOME.stf && !stMatch(st);
+  return `<div class="pad2"><div class="sbar tall" role="img" aria-label="Status mix">${items.map(x => { const w = x.n / tot * 100;
+      return `<i style="flex:${x.n};background:${x.color};${x.alt ? "opacity:.65;" : ""}" class="${dimOf(x.st) ? "dim" : ""}" data-stf="${esc(x.st)}" data-tip="${esc(x.st)}|${x.n} tickets · ${Math.round(w)}%">${w >= 9 ? `<span>${Math.round(w)}%</span>` : ""}</i>`; }).join("")}</div>
+    <div class="slist">${items.map(x => `<button class="srow ${isOn(x.st) ? "on" : ""} ${dimOf(x.st) ? "dim" : ""}" data-stf="${esc(x.st)}">
+      <span class="sname"><i style="background:${x.color};${x.alt ? "opacity:.65" : ""}"></i>${esc(x.st)}</span><span class="num"><b>${fmtN(x.n)}</b></span><span class="num muted">${pctS(x.n, tot)}</span></button>`).join("")}</div></div>`;
+}
+
+function slaPanel(){
+  const L = OV.sla || [];
+  if (!L.length) return `<div class="empty" style="padding:28px">No SLA milestones in this period${(OV.warnings || []).some(w => /SLA/.test(w)) ? " (couldn't read them)" : ""}.</div>`;
+  const s = slaSum(L), ps = slaSum(OV.prevSla);
+  return `<div class="pad2"><div class="sla-top"><div class="hero2">${s.pct == null ? "—" : s.pct.toFixed(1) + "%"}</div>
+      <div><div class="small muted">of finished milestones met</div>${deltaHtml(s.pct, ps.pct, "up", v => v.toFixed(1) + "%")} <span class="vs">vs previous period</span></div></div>
+    ${L.map(x => { const t = x.met + x.violated + x.open || 1; const pc = x.met + x.violated ? x.met / (x.met + x.violated) * 100 : null;
+      return `<div class="slarow"><div class="slahead"><span>${esc(x.type)}</span><b>${pc == null ? "—" : Math.round(pc) + "% met"}</b></div>
+        <div class="sbar thin" data-tip="${esc(x.type)}|${x.met} met · ${x.violated} violated · ${x.open} still running">
+          ${[[x.met, "var(--c-closed)"], [x.violated, "var(--c-esc)"], [x.open, "var(--c-run)"]].filter(y => y[0]).map(([v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("")}</div>
+        <div class="slanums small muted">${x.met} met · <span class="t-esc">${x.violated} violated</span> · ${x.open} running</div></div>`; }).join("")}
+    <div class="alegend"><span class="lg"><i style="background:var(--c-closed)"></i>Met</span><span class="lg"><i style="background:var(--c-esc)"></i>Violated</span><span class="lg"><i style="background:var(--c-run)"></i>Still running</span></div></div>`;
+}
+
+function heatPanel(D){
+  const g = Array.from({length: 7}, () => new Array(24).fill(0));
+  D.sel.forEach(r => { const d = new Date(r[2] * 60000); g[(d.getDay() + 6) % 7][d.getHours()]++; });
+  const max = Math.max(1, ...g.flat());
+  let peak = {v: 0};
+  g.forEach((row, i) => row.forEach((v, h) => { if (v > peak.v) peak = {v, i, h}; }));
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const hh = h => `${String(h).padStart(2, "0")}:00`;
+  const col = v => v ? HEAT[Math.min(HEAT.length - 1, Math.ceil(v / max * (HEAT.length - 1)))] : "var(--surface-2)";
+  const wk = g.slice(0, 5).flat().reduce((s, v) => s + v, 0), we = g.slice(5).flat().reduce((s, v) => s + v, 0);
+  return `<div class="pad2"><div class="heat">
+    ${g.map((row, i) => `<span class="hl">${days[i]}</span>${row.map((v, h) => `<i style="background:${col(v)}" data-tip="${days[i]} ${hh(h)}–${hh((h + 1) % 24)}|${v} ticket${v === 1 ? "" : "s"}"></i>`).join("")}`).join("")}
+    <span></span>${Array.from({length: 24}, (_, h) => `<span class="hx">${h % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>`).join("")}
+  </div>
+  <div class="heat-foot"><span class="small muted">${peak.v ? `Busiest hour: <b>${days[peak.i]} ${hh(peak.h)}</b> (${peak.v}) · weekends ${pctS(we, wk + we)} of tickets` : "No tickets"}</span>
+    <span class="ramp"><span class="small muted">Fewer</span>${HEAT.map(c => `<i style="background:${c}"></i>`).join("")}<span class="small muted">More</span></span></div></div>`;
+}
+
+function ownerPanel(D){
+  const S = D.S, by = new Map();
+  D.sel.forEach(r => { const x = by.get(r[4]) || {o: r[4], esc: 0, acr: 0, withus: 0, closed: 0, t: 0}; x[D.stC[r[1]]]++; x.t++; by.set(r[4], x); });
+  const list = [...by.values()].sort((a, b) => (b.t - b.closed) - (a.t - a.closed) || b.t - a.t).slice(0, 10);
+  if (!list.length) return `<div class="empty" style="padding:28px">No tickets.</div>`;
+  const max = Math.max(...list.map(x => x.t));
+  return `<div class="pad2"><div class="olist">${list.map(x => `<div class="orow"><span class="oname" title="${esc(S.owners[x.o])}">${esc(S.owners[x.o])}</span>
+      <span class="ob"><span class="sbar mid" style="width:${Math.max(4, x.t / max * 100)}%" data-tip="${esc(S.owners[x.o])}|${x.esc} escalated · ${x.withus} with us · ${x.acr} awaiting customer · ${x.closed} closed">
+        ${CLS4.map(([k, , c]) => x[k] ? `<i style="flex:${x[k]};background:${c}"></i>` : "").join("")}</span><b class="onum">${x.t}</b></span>
+      <span class="num small muted" title="Still open">${x.t - x.closed} open</span></div>`).join("")}</div>
+    <div class="alegend">${CLS4.map(([, l, c]) => `<span class="lg"><i style="background:${c}"></i>${l}</span>`).join("")}</div><div class="small muted" style="margin-top:4px">Sorted by open tickets · top 10</div></div>`;
+}
+
+function productPanel(){
+  const P = (OV.products || []).slice(0, 8);
+  if (!P.length) return `<div class="empty" style="padding:28px">No product field.</div>`;
+  const max = Math.max(...P.map(x => x.count));
+  return `<div class="pad2 plist">${P.map(x => `<button class="prow ${FILT.product === x.value ? "on" : ""} ${FILT.product && FILT.product !== x.value ? "dim" : ""}" data-prod="${esc(x.value)}">
+      <span class="pname">${esc(x.value)}</span><span class="pb"><i style="width:${x.count / max * 100}%"></i></span><b class="num">${fmtN(x.count)}</b></button>`).join("")}</div>`;
+}
+
+function closePanel(m){
+  const B = [["< 4h", 240], ["4–24h", 1440], ["1–3d", 4320], ["3–7d", 10080], ["1–2w", 20160], ["2w +", Infinity]];
+  const c = B.map(() => 0);
+  m.close.forEach(v => { c[B.findIndex(b => v < b[1])]++; });
+  const max = Math.max(1, ...c);
+  if (!m.close.length) return `<div class="empty" style="padding:28px">No closed tickets yet.</div>`;
+  return `<div class="pad2"><div class="hist">${B.map((b, i) => `<div class="hcol" data-tip="Closed in ${b[0]}|${c[i]} tickets · ${pctS(c[i], m.close.length)}">
+      <span class="hv">${c[i]}</span><i style="height:${c[i] / max * 100}%"></i><span class="hlab">${b[0]}</span></div>`).join("")}</div></div>`;
+}
+
+// ---- volume chart, drawn after the page is in place so it fits the card width
+function drawVolume(){
+  const el = $("#volChart"); if (!el || !window.__D) return;
+  const D = window.__D, bk = D.bk, n = bk.list.length;
+  const W = Math.max(280, el.clientWidth), H = 230, P = {l: 34, r: 10, t: 12, b: 26};
+  const pw = W - P.l - P.r, ph = H - P.t - P.b;
+  const byBand = (HOME.volBy || "band") === "band";
+  const keys = byBand ? D.B.map(b => ({label: b.label, color: b.color})) : [...CLS4].reverse().map(([, l, c]) => ({label: l, color: c}));
+  const order = byBand ? D.B.map((_, i) => i) : [...CLS4].reverse().map(([k]) => k);
+  const M = bk.list.map(() => order.map(() => 0));
+  D.sel.forEach(r => { const i = bk.idx(r[2] * 60000); if (i < 0 || i >= n) return; const j = byBand ? D.accBand[r[0]] : order.indexOf(D.stC[r[1]]); if (j >= 0) M[i][j]++; });
+  const tot = M.map(a => a.reduce((s, v) => s + v, 0));
+  const maxV = Math.max(1, ...tot);
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find(s => maxV / s <= 4) || 10000;
+  const top = Math.ceil(maxV / step) * step;
+  const y = v => P.t + ph - v / top * ph;
+  const slot = pw / n, cw = Math.max(2, Math.min(24, slot * .68));
+  let s = "";
+  for (let v = 0; v <= top; v += step) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${fmtN(v)}</text>`;
+  M.forEach((col, i) => {
+    const x = P.l + i * slot + (slot - cw) / 2;
+    let base = 0; const segs = col.map((v, j) => ({v, j})).filter(q => q.v);
+    segs.forEach((q, k) => {
+      const y0 = y(base), y1 = y(base + q.v); base += q.v;
+      const h = Math.max(1, y0 - y1 - (k ? 2 : 0));   // 2px surface gap between stacked parts
+      const yt = y0 - (k ? 2 : 0) - h;
+      const color = keys[q.j].color;
+      if (k === segs.length - 1 && h > 4){ const r = Math.min(4, cw / 2);
+        s += `<path d="M${x} ${yt + h}V${yt + r}Q${x} ${yt} ${x + r} ${yt}H${x + cw - r}Q${x + cw} ${yt} ${x + cw} ${yt + r}V${yt + h}Z" fill="${color}"/>`; }
+      else s += `<rect x="${x}" y="${yt}" width="${cw}" height="${h}" fill="${color}"/>`;
+    });
+    const tip = `${bk.unit === "day" ? bk.list[i].toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}) : (bk.unit === "week" ? "Week of " : "") + bk.label(bk.list[i])}|`
+      + col.map((v, j) => v ? `${v} · ${keys[j].label}` : "").filter(Boolean).reverse().join("|") + (tot[i] ? `|${tot[i]} total` : "No tickets");
+    s += `<rect class="hit" x="${P.l + i * slot}" y="${P.t}" width="${slot}" height="${ph}" data-tip="${esc(tip)}"/>`;
+  });
+  // average line
+  const avg = tot.reduce((a, b) => a + b, 0) / n;
+  if (avg > 0){ s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--text-secondary)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/>
+    <text x="${P.l + 4}" y="${y(avg) - 5}" class="ax strong halo" pointer-events="none">avg ${avg < 10 ? avg.toFixed(1) : Math.round(avg)} / ${bk.per}</text>`; }
+  const every = Math.max(1, Math.ceil(64 / slot));
+  bk.list.forEach((d, i) => { if (i % every !== 0) return; const xx = P.l + i * slot + slot / 2;
+    const anchor = xx > W - 28 ? "end" : xx < P.l + 20 ? "start" : "middle";
+    s += `<text x="${anchor === "end" ? W - 2 : anchor === "start" ? P.l : xx}" y="${H - 8}" text-anchor="${anchor}" class="ax">${esc(bk.label(d))}</text>`; });
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
 }
 
 function stMatch(st){
   const f = HOME.stf;
   if (!f) return true;
+  if (f.key === "open") return stClass(st) !== "st-closed";
   return f.kind === "status" ? st === f.key : stClass(st) === f.key;
 }
 function filteredHtml(B){
@@ -1537,7 +1926,7 @@ function filteredHtml(B){
   list.sort(sort === "arr" ? (x, y) => (y.a.arr || 0) - (x.a.arr || 0) || y.n - x.n
     : sort === "tickets" ? (x, y) => y.n - x.n || (y.a.arr || 0) - (x.a.arr || 0) : (x, y) => x.a.name.localeCompare(y.a.name));
   const tickets = list.reduce((s, x) => s + x.n, 0);
-  const fLabel = f ? (f.kind === "status" ? shortSt(f.key) : {"st-esc": "Escalated", "st-acr": "Awaiting customer (ACR)"}[f.key]) : "";
+  const fLabel = f ? (f.kind === "status" ? shortSt(f.key) : {"st-esc": "Escalated", "st-acr": "Awaiting customer (ACR)", "open": "Still open"}[f.key]) : "";
   const chips = [
     band ? `<span class="fchip"><span class="sq" style="background:${band.color}"></span>ARR ${esc(band.label)}<button data-clear="band" title="Clear">✕</button></span>` : "",
     f ? `<span class="fchip ${f.kind === "status" ? stClass(f.key) : f.key}">Status: ${esc(fLabel)}<button data-clear="stf" title="Clear">✕</button></span>` : "",
@@ -1548,32 +1937,6 @@ function filteredHtml(B){
       <span class="seg2">${[["arr","ARR"],["tickets","Tickets"],["name","Name"]].map(([k,l]) => `<button data-hsort="${k}" class="${sort===k?"on":""}">${l}</button>`).join("")}</span></div>
     <div class="acc-list" style="padding:0 16px 16px">${list.map(x => accRowHtml(x.a, {match: f ? stMatch : null, n: x.n})).join("") || `<div class="empty" style="padding:24px">No accounts match this filter.</div>`}</div>
   </div>`;
-}
-
-function donutSvg(stats, total){
-  const R = 130, r = 78, C = 150;
-  const vis = stats.filter(s => s.tickets > 0);
-  if (!total) return `<svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="${(R + r)/2}" fill="none" stroke="var(--border)" stroke-width="${R - r}"/><text x="150" y="156" text-anchor="middle" font-size="16" fill="var(--text-secondary)">No open tickets</text></svg>`;
-  let a0 = -Math.PI / 2, paths = "";
-  const pt = (rad, a) => [C + rad * Math.cos(a), C + rad * Math.sin(a)];
-  vis.forEach(s => {
-    const frac = s.tickets / total, a1 = a0 + frac * Math.PI * 2;
-    let d;
-    if (vis.length === 1){ d = `M${C-R},${C} a${R},${R} 0 1,0 ${2*R},0 a${R},${R} 0 1,0 ${-2*R},0 M${C-r},${C} a${r},${r} 0 1,1 ${2*r},0 a${r},${r} 0 1,1 ${-2*r},0`; }
-    else {
-      const big = a1 - a0 > Math.PI ? 1 : 0;
-      const [x0, y0] = pt(R, a0), [x1, y1] = pt(R, a1), [x2, y2] = pt(r, a1), [x3, y3] = pt(r, a0);
-      d = `M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z`;
-    }
-    const mid = (a0 + a1) / 2, [lx, ly] = pt((R + r) / 2, mid);
-    paths += `<g class="slice ${HOME.band === s.idx ? "sel" : ""}" data-band="${s.idx}" data-tip="${esc(s.label)}|${s.tickets} tickets · ${s.accounts} accounts · ${Math.round(frac*100)}%">
-      <path d="${d}" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2" fill-rule="evenodd"/>
-      ${frac >= .06 ? `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${s.idx >= 2 ? "#0b2545" : "#fff"}" pointer-events="none">${Math.round(frac*100)}%</text>` : ""}</g>`;
-    a0 = a1;
-  });
-  return `<svg viewBox="0 0 300 300" role="img" aria-label="Open tickets by ARR band">${paths}
-    <text x="150" y="146" text-anchor="middle" font-size="34" font-weight="800" fill="var(--text-primary)">${total}</text>
-    <text x="150" y="168" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${Wt()}</text></svg>`;
 }
 
 function accRowHtml(a, opts = {}){
@@ -1653,7 +2016,7 @@ function bindNav(){
     else if (t === "tile") NAV = {level: "band", tile: NAV.tile};
     renderNav();
   });
-  const toList = () => { renderNav(); const f = $("#filtered"); if (f) f.scrollIntoView({behavior: "smooth", block: "nearest"}); };
+  const toList = () => { const top = nav.scrollTop; renderNav(); $("#nav").scrollTop = top; };
   nav.querySelectorAll("[data-band]").forEach(el => el.onclick = () => { const i = +el.dataset.band; HOME.band = HOME.band === i ? null : i; toList(); });
   nav.querySelectorAll("[data-tile]").forEach(el => el.onclick = () => {
     const t = el.dataset.tile;
@@ -1664,13 +2027,16 @@ function bindNav(){
   nav.querySelectorAll("[data-stf]").forEach(el => el.onclick = () => {
     const st = el.dataset.stf; HOME.stf = HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st ? null : {kind: "status", key: st}; toList();
   });
-  nav.querySelectorAll("[data-clear]").forEach(el => el.onclick = () => { HOME[el.dataset.clear] = null; renderNav(); });
+  nav.querySelectorAll("[data-clear]").forEach(el => el.onclick = () => { HOME[el.dataset.clear] = null; toList(); });
+  nav.querySelectorAll("[data-clearall]").forEach(el => el.onclick = () => { HOME.band = null; HOME.stf = null; toList(); });
+  nav.querySelectorAll("[data-volby]").forEach(el => el.onclick = () => { HOME.volBy = el.dataset.volby; toList(); });
+  nav.querySelectorAll("[data-prod]").forEach(el => el.onclick = () => setFilt({product: FILT.product === el.dataset.prod ? "" : el.dataset.prod}));
   nav.querySelectorAll("[data-hsort]").forEach(b => b.onclick = () => { HOME.sort = b.dataset.hsort; renderNav(); });
   const hf = $("#homeFilter"); if (hf) hf.oninput = () => { HOME.filter = hf.value; const pos = hf.selectionStart; const top = $("#nav").scrollTop; renderNav(); $("#nav").scrollTop = top; const n = $("#homeFilter"); n.focus({preventScroll: true}); n.setSelectionRange(pos, pos); };
   const rf = $("#ovRefresh"); if (rf) rf.onclick = () => loadOverview(true);
   const bf = $("#bandFilter"); if (bf) bf.oninput = () => { NAV.filter = bf.value; const pos = bf.selectionStart; renderNav(); const n = $("#bandFilter"); n.focus(); n.setSelectionRange(pos, pos); };
   nav.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { NAV.sort = b.dataset.sort; renderNav(); });
-  nav.querySelectorAll(".acc [data-acc]").forEach(b => b.onclick = () => {
+  nav.querySelectorAll(".acc [data-acc], .arow [data-acc]").forEach(b => b.onclick = () => {
     const a = findAcc(b.dataset.acc); if (!a) return;
     const q = NAV.q, from = NAV.level === "search" ? "search" : "home";
     HOME.scroll = NAV.level === "home" ? $("#nav").scrollTop : HOME.scroll;
@@ -1682,15 +2048,7 @@ function bindNav(){
 
     nav.querySelectorAll("[data-case]").forEach(r => { r.onclick = () => loadCase(r.dataset.case); r.onkeydown = e => { if (e.key === "Enter") loadCase(r.dataset.case); }; });
   }
-  const donut = $("#donut");
-  if (donut){
-    const tip = $("#tip");
-    donut.querySelectorAll(".slice").forEach(g => {
-      g.addEventListener("mousemove", ev => { const [t, d] = g.dataset.tip.split("|"); tip.innerHTML = `<b>${t}</b>${d}`; tip.style.display = "block";
-        tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; donut.classList.add("hovering"); g.classList.add("hot"); });
-      g.addEventListener("mouseleave", () => { tip.style.display = "none"; donut.classList.remove("hovering"); g.classList.remove("hot"); });
-    });
-  }
+  if (NAV.level === "home") drawVolume();
 }
 
 function renderTile(kind){
@@ -1732,6 +2090,18 @@ document.addEventListener("keydown", e => {
 (async () => {
   const qp = new URLSearchParams(location.search).get("case");
   renderTopDur(); renderTopProd();
+  let rz = 0;
+  try{ new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (NAV.level === "home") drawVolume(); }); }).observe($("#nav")); }catch{}
+  const tipEl = $("#tip");
+  $("#nav").addEventListener("mousemove", ev => {
+    const t = ev.target.closest && ev.target.closest("[data-tip]");
+    if (!t){ tipEl.style.display = "none"; return; }
+    const [h, ...rest] = t.getAttribute("data-tip").split("|");
+    tipEl.innerHTML = `<b>${esc(h)}</b>${rest.map(esc).join("<br>")}`; tipEl.style.display = "block";
+    tipEl.style.left = Math.min(ev.clientX + 14, innerWidth - tipEl.offsetWidth - 8) + "px";
+    tipEl.style.top = Math.min(ev.clientY + 16, innerHeight - tipEl.offsetHeight - 8) + "px";
+  });
+  $("#nav").addEventListener("mouseleave", () => { tipEl.style.display = "none"; });
   // keep the list and pane filling the window even when the top bar wraps onto two lines
   try{ new ResizeObserver(() => document.documentElement.style.setProperty("--toph", document.querySelector(".top").offsetHeight + "px")).observe(document.querySelector(".top")); }catch{}
   try{ await refreshStatus(); }catch(e){

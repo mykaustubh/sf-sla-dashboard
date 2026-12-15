@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-arr"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-analytics"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -535,15 +535,30 @@ def period_where(start, end):
     return out, start, end
 
 
-def aggregate(rows, prod_name, product, arr_lookup):
-    """Accounts with ticket counts per status, product counts and status totals."""
+def sf_minutes(v):
+    """Salesforce datetime string -> minutes since the epoch (UTC), or -1."""
+    if not v:
+        return -1
+    try:
+        import calendar
+        return int(calendar.timegm(time.strptime(str(v)[:19], "%Y-%m-%dT%H:%M:%S")) // 60)
+    except Exception:
+        return -1
+
+
+def aggregate(rows, prod_name, product, arr_lookup, series=False):
+    """Accounts with ticket counts per status, product counts and status totals.
+    With series=True also a compact row per ticket for the charts:
+    [account#, status#, created (epoch min), closed (epoch min or -1), owner#, priority#, isClosed]."""
     products, acc, n = {}, {}, 0
+    kept = []
     for r in rows:
         pv = (r.get(prod_name) if prod_name else None) or "(none)"
         products[pv] = products.get(pv, 0) + 1
         if product and pv != product:
             continue
         n += 1
+        kept.append(r)
         aid = r.get("AccountId") or r.get("_acc") or "none"
         a = acc.setdefault(aid, {"id": aid, "name": (r.get("Account") or {}).get("Name") or "(No account)", "total": 0, "open": 0, "byStatus": {}})
         a["total"] += 1
@@ -558,12 +573,69 @@ def aggregate(rows, prod_name, product, arr_lookup):
     for a in acc.values():
         for st, c in a["byStatus"].items():
             totals[st] = totals.get(st, 0) + c
-    return {
+    out = {
         "accounts": sorted(acc.values(), key=lambda a: (-(a["arr"] or -1), -a["total"])),
         "statuses": [x for x, _ in sorted(totals.items(), key=lambda kv: -kv[1])],
         "openCases": n,
         "products": [{"value": k, "count": c} for k, c in sorted(products.items(), key=lambda kv: -kv[1])],
     }
+    closes = sorted(m for m in ((sf_minutes(r.get("ClosedDate")) - sf_minutes(r.get("CreatedDate"))) for r in kept
+                                if r.get("IsClosed") and r.get("ClosedDate") and r.get("CreatedDate")) if m >= 0)
+    out["medianCloseMin"] = closes[len(closes) // 2] if closes else None
+    out["closedCount"] = len(closes)
+    if series:
+        aidx = {a["id"]: i for i, a in enumerate(out["accounts"])}
+        sidx = {x: i for i, x in enumerate(out["statuses"])}
+        owners, oidx, prios, pidx = [], {}, [], {}
+        rows_out = []
+        for r in kept:
+            on = ((r.get("Owner") or {}).get("Name")) or "(unassigned)"
+            if on not in oidx:
+                oidx[on] = len(owners); owners.append(on)
+            pr = r.get("Priority") or "(none)"
+            if pr not in pidx:
+                pidx[pr] = len(prios); prios.append(pr)
+            rows_out.append([aidx.get(r.get("AccountId") or r.get("_acc") or "none", -1), sidx.get(r.get("Status") or "(blank)", -1),
+                             sf_minutes(r.get("CreatedDate")), sf_minutes(r.get("ClosedDate")) if r.get("IsClosed") else -1,
+                             oidx[on], pidx[pr], 1 if r.get("IsClosed") else 0])
+        out["series"] = {"cases": rows_out, "owners": owners, "priorities": prios}
+    return out
+
+
+def prev_window(start, end):
+    """The same-length window just before [start, end)."""
+    import calendar
+    s_ = calendar.timegm(time.strptime(start[:19], "%Y-%m-%dT%H:%M:%S"))
+    e_ = calendar.timegm(time.strptime(end[:19], "%Y-%m-%dT%H:%M:%S")) if end else time.time()
+    fmt = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    return fmt(s_ - (e_ - s_)), fmt(s_)
+
+
+def sla_counts(start, end, pf, product, warnings):
+    """Milestones met / violated / still running for cases created in the window, per milestone type."""
+    key = f"sla|{start}|{end}|{product}"
+    c = _overview_cache.get(key)
+    if c and time.time() - c["at"] < 180:
+        return c["rows"]
+    where = [f"Case.CreatedDate >= {start}"] + ([f"Case.CreatedDate < {end}"] if end else [])
+    if product and pf:
+        where.append(f"Case.{pf['name']} = null" if product == "(none)" else f"Case.{pf['name']} = '{soql_text(product)}'")
+    w = " AND ".join(where)
+    rows = soql_first_working([
+        f"SELECT MilestoneType.Name n, IsViolated v, IsCompleted d, COUNT(Id) c FROM CaseMilestone WHERE {w} GROUP BY MilestoneType.Name, IsViolated, IsCompleted",
+        f"SELECT MilestoneType.Name, IsViolated, IsCompleted, COUNT(Id) c FROM CaseMilestone WHERE {w} GROUP BY MilestoneType.Name, IsViolated, IsCompleted",
+    ], warnings, "SLA milestones")
+    by = {}
+    for r in rows:
+        nm = r.get("n") or r.get("Name") or "Milestone"
+        v = r.get("v", r.get("IsViolated"))
+        d = r.get("d", r.get("IsCompleted"))
+        cnt = int(r.get("c") or r.get("expr0") or 0)
+        x = by.setdefault(nm, {"type": nm, "met": 0, "violated": 0, "open": 0})
+        x["violated" if v else ("met" if d else "open")] += cnt
+    out = sorted(by.values(), key=lambda x: -(x["met"] + x["violated"] + x["open"]))
+    _overview_cache[key] = {"at": time.time(), "rows": out}
+    return out
 
 
 def overview(start=None, end=None, product="", scope="all", refresh=False, arr=None):
@@ -589,9 +661,24 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
     cached = _overview_cache.get(key) if isinstance(_overview_cache.get(key), dict) else None
     if refresh or not cached or time.time() - cached["at"] > 180:
         extra = (f", {pf['name']}" if pf else "") + (f", {case_arr}" if case_arr else "")
-        rows = soql(f"SELECT Id, AccountId, Account.Name, Status, IsClosed{extra} FROM Case WHERE " + " AND ".join(where) + " ORDER BY CreatedDate DESC")
+        rows = soql(f"SELECT Id, AccountId, Account.Name, Status, IsClosed, CreatedDate, ClosedDate, Priority, Owner.Name{extra} FROM Case WHERE "
+                    + " AND ".join(where) + " ORDER BY CreatedDate DESC")
         cached = {"at": time.time(), "rows": rows}
         _overview_cache[key] = cached
+    # the same-length window before, for "vs previous period"
+    pstart, pend = prev_window(start, end)
+    pkey = f"prev|{pstart}|{pend}|{scope}|{case_arr or ''}"
+    pc = _overview_cache.get(pkey)
+    if refresh or not pc or time.time() - pc["at"] > 600:
+        extra = (f", {pf['name']}" if pf else "") + (f", {case_arr}" if case_arr else "")
+        pw = [f"CreatedDate >= {pstart}", f"CreatedDate < {pend}"] + (["IsClosed = false"] if scope == "open" else [])
+        try:
+            prow = soql(f"SELECT Id, AccountId, Status, IsClosed, CreatedDate, ClosedDate{extra} FROM Case WHERE " + " AND ".join(pw) + " ORDER BY CreatedDate DESC")
+        except SFError as e:
+            prow = []
+            warnings.append(f"Previous period: {e}")
+        pc = {"at": time.time(), "rows": prow}
+        _overview_cache[pkey] = pc
 
     if case_arr:   # ARR stored on the case: use the newest case's value per account
         per_acc = {}
@@ -610,7 +697,20 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
                     _arr_cache[(fk, i)] = (got.get(i), time.time())
             return {i: _arr_cache[(fk, i)][0] for i in ids}
 
-    data = aggregate(cached["rows"], pf["name"] if pf else None, product, lookup)
+    if case_arr:   # previous-period accounts may only have ARR on their older cases
+        for r in pc["rows"]:
+            v = r.get(case_arr)
+            if r.get("AccountId") and isinstance(v, (int, float)) and r["AccountId"] not in per_acc:
+                per_acc[r["AccountId"]] = v
+    data = aggregate(cached["rows"], pf["name"] if pf else None, product, lookup, series=True)
+    prev = aggregate(pc["rows"], pf["name"] if pf else None, product, lookup)
+    data["prev"] = {"start": pstart, "end": pend, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
+                    "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
+    try:
+        data["sla"] = sla_counts(start, end, pf, product, warnings)
+        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings)
+    except SFError as e:
+        warnings.append(f"SLA milestones: {e}")
     try:
         cands = arr_candidates()
     except SFError:
@@ -915,7 +1015,21 @@ class Handler(BaseHTTPRequestHandler):
                     if u.path.endswith("/overview"):
                         rows = [c for c in demo["cases"] if inper(c) and (g("scope") != "open" or not c["IsClosed"])]
                         arrs = {a["id"]: a["arr"] for a in demo["accounts"]}
-                        data = aggregate(rows, "Product__c", g("product"), lambda ids: {i: arrs.get(i) for i in ids})
+                        look = lambda ids: {i: arrs.get(i) for i in ids}
+                        data = aggregate(rows, "Product__c", g("product"), look, series=True)
+                        ps, pe = prev_window(st_ or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30 * 86400)), en_ or None)
+                        prow = [c for c in demo["cases"] if ps[:19] <= c["CreatedDate"][:19] < pe[:19]]
+                        prev = aggregate(prow, "Product__c", g("product"), look)
+                        data["prev"] = {"start": ps, "end": pe, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
+                                        "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
+                        def demo_sla(rs, seed):
+                            import random as _r
+                            rr = _r.Random(seed); out = []
+                            for nm, share, vr in (("First Response - Medium", 1.0, .06), ("Workaround - Medium", .7, .18), ("Resolution - Medium", .9, .24)):
+                                tot = int(len(rs) * share); v = int(tot * (vr + rr.uniform(-.03, .03))); o = int(tot * rr.uniform(.08, .2))
+                                out.append({"type": nm, "met": max(tot - v - o, 0), "violated": v, "open": o})
+                            return out
+                        data["sla"], data["prevSla"] = demo_sla(rows, 1), demo_sla(prow, 2)
                         data.update(arrField={"obj": "Account", "name": "ARR__c", "label": "ARR", "key": "Account.ARR__c"},
                                     arrCandidates=[{"obj": "Account", "name": "ARR__c", "label": "ARR", "filled": 24, "key": "Account.ARR__c"},
                                                    {"obj": "Account", "name": "Competition_ARR__c", "label": "Competition ARR", "filled": 3, "key": "Account.Competition_ARR__c"}], productField={"name": "Product__c", "label": "Product"},
@@ -1079,7 +1193,7 @@ def demo_overview():
     subjects = ["Queue timeout on iPhone 14 Pro", "Session fails at step 13", "Unable to upload PDF in app", "Wrong snapshot in test run",
                 "Variable value not resolved", "Appium session not created", "Video recording missing", "Device stuck on install",
                 "Network throttling not applied", "IdleTimeout after 90s", "Biometric auth not working", "Geolocation not set"]
-    owners = ["Priya Nair", "Jordan Patel", "Sam Lee", "Taylor Brooks"]
+    owners = ["Priya Nair", "Jordan Patel", "Sam Lee", "Taylor Brooks", "Chris Wong", "Ana Silva", "Ravi Menon", "Lea Martin"]
     accounts, cases, n = [], [], 12000
     for i, nm in enumerate(names):
         arr = rnd.choice([None] + [rnd.randint(250, 900) * 1000] * 3 + [rnd.randint(100, 199) * 1000] * 3 +
@@ -1089,12 +1203,18 @@ def demo_overview():
             st = rnd.choices(statuses, weights)[0]
             n += 1
             age = rnd.random() ** 1.6 * 120  # days ago, more recent ones
-            created = time.time() - age * 86400
+            day0 = int((time.time() - age * 86400) // 86400) * 86400
+            wd = time.gmtime(day0).tm_wday
+            if wd >= 5 and rnd.random() < .75:      # fewer tickets at weekends
+                day0 -= (wd - 4) * 86400
+            hr = rnd.choices(range(24), weights=[1, 2, 3, 6, 9, 11, 11, 10, 9, 8, 7, 6, 4, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1])[0]  # UTC; IST office hours
+            created = min(time.time() - 600, day0 + hr * 3600 + rnd.randint(0, 3599))
             cases.append({"Id": f"500DEMO{n:011d}", "CaseNumber": f"00{200000 + n}", "Subject": f"{nm.split()[0]} || {rnd.choice(subjects)}",
                           "Status": st, "Priority": rnd.choice(["High", "Medium", "Medium", "Low"]), "IsClosed": st in ("Closed", "Merged"),
                           "Product__c": rnd.choices(products, pweights)[0],
                           "CreatedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(created)),
                           "LastModifiedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(created + rnd.random() * (time.time() - created))),
+                          "ClosedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000+0000", time.gmtime(min(time.time(), created + rnd.expovariate(1 / (3 * 86400))))) if st in ("Closed", "Merged") else None,
                           "Owner": {"Name": rnd.choice(owners)}, "Contact": {"Name": "Alex Morgan"}, "Account": {"Name": nm},
                           "AccountId": aid, "_acc": aid})
         accounts.append({"id": aid, "name": nm, "arr": float(arr) if arr else None})

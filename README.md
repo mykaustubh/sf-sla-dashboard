@@ -98,23 +98,25 @@ The server uses the first of these places that has all three Salesforce values. 
 ### Salesforce setup (one-time)
 
 - Create a Connected App or External Client App with **Client Credentials Flow** turned on, and set a **Run As** user.
-- The Run As user needs API access and read access to Case, Account, User, CaseMilestone, CaseHistory, EmailMessage, ContentDocumentLink, ContentVersion and Attachment (for email files and inline images).
+- The Run As user needs API access and read access to Case, Account, User, CaseMilestone, CaseHistory, EmailMessage, ContentDocumentLink, ContentVersion and Attachment (for email files and inline images). The SLA compliance chart reads CaseMilestone counts for the period.
 - Turn on Case **Field History** for Status and Owner so the timeline can be built. Without it, the timeline falls back to email direction.
 
 ---
 
 ## What's on the page
 
-### Home: tickets by customer ARR
+### Home: support analytics
 
-- **Top bar filters**: **Duration** (7 days, 14 days, 30 days, 3 months, This month, Last month, or Custom with a from–to picker) and **Product** (every product value in that period, with counts) sit next to **Go**. They filter by the case's created date and its Product field. Set `SF_PRODUCT_FIELD=<API name>` to choose a different Product field. Every status is always included (Closed, Merged and the rest). Your choices are remembered in the browser, and the chart, tiles, status mix, accounts and ticket lists all follow them.
-- **Tiles** for $200K+ customers, all tickets, Escalated and ACR (awaiting customer). Click a tile to list its accounts.
-- **Donut chart** of the filtered tickets by the account's ARR band: **$200K+**, **$100K–200K**, **$50K–100K**, **below $50K** and **No ARR**. Change the thresholds in Settings.
-- Click a slice, band, tile or status chip to filter the **Accounts** list right under Status mix. Filters stay on the same page. The active filter is highlighted on the chart, legend, tiles and chips, and shown as removable chips (✕). An ARR band and a status can be combined. Each account shows its ARR, ticket count and a count per status (for example `5 Open · 3 In progress · 6 Escalated · 2 ACR`), with matching statuses first. You can filter by name and sort by ARR, tickets or name. $200K+ is selected when the page opens.
-- Click a **status count**, or an account name, to see that account's **tickets** (all statuses) in an inbox-style list.
-- Click a **ticket** to open it in the **reading pane** on the right, like Gmail. Use **j / k** for the next or previous ticket, **Esc** to close, and **⤢ Full width** to hide the list.
-- **Search by account name** in the top box (for example `kriya`), then pick an account and a ticket. Case numbers, links and Ids in the same box open the case directly.
-- **ARR field**: every number field labelled ARR on Account and Case is checked, and the one filled in for the most records is used. Fields like "Competition ARR" count for less. The heading shows which field is in use. To choose one yourself, open **Settings → ARR field**, or set `SF_ARR_FIELD=Account.<API name>` or `Case.<API name>`. The case panel's ARR row uses the same field. Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
+Everything follows the **Duration** and **Product** filters in the top bar. Clicking an ARR band, a status or a tile filters every chart below; the active filter shows as chips you can clear.
+
+- **KPI tiles**: tickets created, still open, escalated, awaiting customer (ACR), median time to close and SLA met. Each tile shows the change vs the previous period of the same length (green when it moved the right way, red when not) and a trend line.
+- **Ticket volume** per day, week or month (depending on the duration), stacked by ARR band or by status, with the average as a dashed line. Hover a column for the breakdown.
+- **Customers by ARR**: tickets, accounts and escalations per band ($200K+, $100K–200K, $50K–100K, below $50K, no ARR; thresholds in Settings).
+- **Needs attention**: accounts with open tickets ranked by escalations, tickets waiting on us, ARR and the age of the oldest open ticket. Click a name to see its tickets.
+- **Status mix**, **SLA compliance** per milestone (met, violated, still running), **When tickets arrive** (weekday × hour heatmap), **Owner workload**, **Products** (click to filter) and **Time to close** spread.
+- **Accounts** list at the bottom, with ticket counts per status; click a count to see those tickets, and a ticket to open it in the reading pane (j / k to move, Esc to close).
+- **Search by account name** in the top box; case numbers, links and Ids open the case directly.
+- **ARR field**: the number field labelled ARR on Account or Case that is filled in for the most records (Settings → ARR field to choose; or `SF_ARR_FIELD`). Overview data is cached for 3 minutes; **↻ Refresh** reloads it.
 
 ### Case view
 
