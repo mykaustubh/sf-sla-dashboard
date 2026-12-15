@@ -448,6 +448,12 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 .smatrix td.mx.ok b{color:var(--good-ink)}.smatrix td.mx.warn b{color:var(--warn-ink)}.smatrix td.mx.bad b{color:var(--bad-ink)}
 .mxt{font-size:11.5px;color:var(--text-secondary)}.mxv{font-size:13px;margin:1px 0 4px}.mxv b{font-size:16px}
 .smatrix tr.none th,.smatrix tr.none td{opacity:.55}
+.smatrix td.mx.click{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.smatrix td.mx.click:hover{box-shadow:0 0 0 2px var(--brand) inset,0 4px 12px rgba(1,68,134,.10);transform:translateY(-1px)}
+.smatrix td.mx.click:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.mxgo{float:right;font-size:11px;color:var(--text-muted);opacity:0;transition:opacity .15s}.smatrix td.mx.click:hover .mxgo{opacity:1}
+.slachip{font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+.slachip.v{background:var(--bad-bg);color:var(--bad-ink)}.slachip.o{background:var(--info-bg,var(--surface-2));color:var(--brand)}.slachip.m{background:var(--good-bg);color:var(--good-ink)}
 .heat{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:3px;align-items:center}
 .heat i{display:block;aspect-ratio:1/1;border-radius:3px;min-height:10px}
 .heat i:hover{outline:2px solid var(--text-primary);outline-offset:-1px}
@@ -540,7 +546,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-jiralink";
+const PAGE_VERSION = "2026.12.15-slacells";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -1684,6 +1690,7 @@ async function loadOverview(refresh){
   const pd = $("#fPod"); if (pd) pd.disabled = true;
   try{
     OV = await api("/sf-sla/api/overview?" + qs() + (refresh ? "&refresh=1" : ""));
+    if (NAV.level === "sla"){ const st = NAV.st; await openSlaCell(NAV.sev, NAV.kind); NAV.st = st; return renderNav(); }
     if (NAV.level === "account" && NAV.account){ const fresh = OV.accounts.find(a => a.id === NAV.account.id); return openAccount(fresh || {...NAV.account, total: 0, byStatus: {}}, NAV.status); }
     renderNav();
   }catch(e){ $("#nav").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
@@ -1717,6 +1724,7 @@ function crumbs(){
   if (NAV.tile && NAV.level === "account") parts.push(`<span>›</span><button data-nav="tile">${{all: "All active tickets", esc: "Escalated tickets", acr: "Awaiting customer (ACR)"}[NAV.tile]}</button>`);
   if (NAV.from === "search" && NAV.level === "account") parts.push(`<span>›</span><button data-nav="search">Search “${esc(NAV.q)}”</button>`);
   if (NAV.level === "account") parts.push(`<span>›</span><b>${esc(NAV.account.name)}</b>`);
+  if (NAV.level === "sla") parts.push(`<span>›</span><b>SLA · ${esc(NAV.sev)} ${esc(KINDS.find(x => x[0] === NAV.kind)[1])}</b>`);
   return `<div class="crumbs">${parts.join("")}</div>`;
 }
 
@@ -1730,6 +1738,7 @@ function renderNav(){
   else if (NAV.level === "band") h += bandHtml();
   else if (NAV.level === "search") h += searchHtml();
   else if (NAV.level === "account") h += accountHtml();
+  else if (NAV.level === "sla") h += slaListHtml();
   $("#nav").innerHTML = h;
   bindNav();
 }
@@ -1961,8 +1970,9 @@ function slaPanel(){
   const rows = SEVS.map(sv => {
     const cells = KINDS.map(([k]) => { const c = cell(sv, k), fin = c.met + c.vio, p = fin ? c.met / fin * 100 : null;
       const note = MATRIX_NOTES[`${sv}.${k}`];
-      return `<td class="mx ${tone(p)}" data-tip="${esc(sv)} · ${KINDS.find(x => x[0] === k)[1]} within ${esc(durLabel(T[sv][k]))}${note ? " (" + esc(note) + ")" : ""}|${c.met} met · ${c.vio} violated · ${c.run} still running">
-        <div class="mxt">${esc(durLabel(T[sv][k]))}${note ? "*" : ""}</div>
+      const n = c.met + c.vio + c.run;
+      return `<td class="mx ${tone(p)}${n ? " click" : ""}" ${n ? `data-mx="${esc(sv)}|${k}" tabindex="0" role="button"` : ""} data-tip="${esc(sv)} · ${KINDS.find(x => x[0] === k)[1]} within ${esc(durLabel(T[sv][k]))}${note ? " (" + esc(note) + ")" : ""}|${c.met} met · ${c.vio} violated · ${c.run} still running${n ? " · click for tickets" : ""}">
+        <div class="mxt">${esc(durLabel(T[sv][k]))}${note ? "*" : ""}${n ? `<span class="mxgo">${n} tickets ›</span>` : ""}</div>
         <div class="mxv">${p == null ? `<span class="muted">${c.run ? c.run + " running" : "—"}</span>` : `<b>${Math.round(p)}%</b><span class="muted"> met</span>`}</div>
         ${fin ? `<div class="sbar thin"><i style="flex:${c.met};background:var(--c-closed)"></i>${c.vio ? `<i style="flex:${c.vio};background:var(--c-esc)"></i>` : ""}</div>` : ""}</td>`; }).join("");
     const any = KINDS.some(([k]) => { const c = cell(sv, k); return c.met + c.vio + c.run; });
@@ -2183,6 +2193,9 @@ function bindNav(){
     else HOME.stf = HOME.stf && HOME.stf.key === t ? null : {kind: "class", key: t};
     toList();
   });
+  nav.querySelectorAll("[data-mx]").forEach(el => { const go = () => { const [sv, k] = el.dataset.mx.split("|"); openSlaCell(sv, k); };
+    el.onclick = go; el.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); go(); } }; });
+  nav.querySelectorAll("[data-slast]").forEach(el => el.onclick = () => { NAV.st = el.dataset.slast; renderNav(); });
   nav.querySelectorAll("[data-stf]").forEach(el => el.onclick = () => {
     const st = el.dataset.stf; HOME.stf = HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st ? null : {kind: "status", key: st}; toList();
   });
@@ -2207,7 +2220,50 @@ function bindNav(){
 
     nav.querySelectorAll("[data-case]").forEach(r => { r.onclick = () => loadCase(r.dataset.case); r.onkeydown = e => { if (e.key === "Enter") loadCase(r.dataset.case); }; });
   }
+  if (NAV.level === "sla") nav.querySelectorAll("[data-case]").forEach(r => { r.onclick = () => loadCase(r.dataset.case); r.onkeydown = e => { if (e.key === "Enter") loadCase(r.dataset.case); }; });
   if (NAV.level === "home") drawVolume();
+}
+
+// ---------- tickets behind an SLA matrix cell
+const SLA_ST = {v: ["Violated", "v"], o: ["Running", "o"], m: ["Met", "m"]};
+async function openSlaCell(sev, kind){
+  const info = new Map();
+  (OV.sla || []).filter(x => (x.sev || severityOf(null, x.type)) === sev && (x.kind || targetKind(x.type)) === kind)
+    .forEach(x => (x.cases || []).forEach(([id, st, el, tg]) => { const p = info.get(id);   // worst milestone wins per case
+      if (!p || "vom".indexOf(st) < "vom".indexOf(p.st)) info.set(id, {st, el, tg}); }));
+  HOME.scroll = $("#nav").scrollTop;
+  NAV = {level: "sla", sev, kind, st: "", info};
+  CASES = null; renderNav();
+  try{
+    const ids = [...info.keys()];
+    let got = [];
+    for (let i = 0; i < ids.length; i += 150) got = got.concat((await api(`/sf-sla/api/cases-by-id?ids=${ids.slice(i, i + 150).join(",")}`)).cases);
+    const rank = {v: 0, o: 1, m: 2};
+    got.forEach(c => c._sla = info.get(c.Id));
+    got.sort((a, b) => rank[a._sla.st] - rank[b._sla.st] || ((b._sla.el || 0) - (b._sla.tg || 0)) - ((a._sla.el || 0) - (a._sla.tg || 0)));
+    if (NAV.level === "sla" && NAV.info === info){ NAV.all = got; CASES = got; }
+  }catch(e){ CASES = []; NAV.err = e.message; }
+  renderNav();
+}
+function slaListHtml(){
+  const T = slaTargets(), kl = KINDS.find(x => x[0] === NAV.kind)[1];
+  const all = NAV.all || [], cnt = k => all.filter(c => c._sla.st === k).length;
+  CASES = NAV.all ? all.filter(c => !NAV.st || c._sla.st === NAV.st) : null;
+  const fm = x => x == null ? "—" : fmtMins(x, true);
+  const chip = s => { const [l, k] = SLA_ST[s.st];
+    const t = s.el == null ? l : s.st === "v" ? `${l} · ${fm(s.el - s.tg)} over` : s.st === "o" ? `${l} · ${s.tg != null && s.el != null ? fm(Math.max(0, s.tg - s.el)) + " left" : ""}` : `${l} · in ${fm(s.el)}`;
+    return `<span class="slachip ${k}">${esc(t)}</span>`; };
+  const rows = CASES == null ? `<div class="pad"><div class="skeleton"></div><br><div class="skeleton" style="width:80%"></div></div>`
+    : CASES.length ? CASES.map(c => `<div class="crow ${OPEN_CASE === c.CaseNumber ? "sel" : ""}" data-case="${esc(c.CaseNumber)}" tabindex="0">
+        <span class="num">${esc(c.CaseNumber)}</span><span class="subj" title="${esc(c.Subject)}">${esc(c.Subject || "(no subject)")}</span><span class="age" title="Opened ${esc(fmtDT(sfDate(c.CreatedDate)))}">${ago(c.CreatedDate)}</span>
+        <span class="meta2">${chip(c._sla)}<span class="stc ${stClass(c.Status)}" style="padding:1px 9px;cursor:inherit"><span>${esc(shortSt(c.Status))}</span></span>
+          <span>${esc(c.Account ? c.Account.Name : "")}</span><span>· ${esc(c.Owner ? c.Owner.Name : "")}</span></span></div>`).join("")
+    : `<div class="empty" style="padding:30px">${NAV.err ? esc(NAV.err) : "No tickets."}</div>`;
+  const b = (k, l, n) => `<button class="stc ${k === "v" ? "st-esc" : k === "m" ? "st-closed" : k === "o" ? "st-prog" : "st-other"} ${NAV.st === k ? "on" : ""}" data-slast="${k}"><b>${n}</b>${l}</button>`;
+  return `<div class="h1">${esc(NAV.sev)} · ${esc(kl)} within ${esc(durLabel(T[NAV.sev][NAV.kind]))}</div>
+    <div class="hsub">${NAV.info.size} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · most overdue first</div>
+    <div class="toolbar"><div class="stchips" style="flex:1">${b("", "All", all.length || NAV.info.size)}${b("v", "Violated", cnt("v"))}${b("o", "Running", cnt("o"))}${b("m", "Met", cnt("m"))}</div></div>
+    <div class="cases">${rows}</div>`;
 }
 
 function renderTile(kind){
@@ -2237,7 +2293,7 @@ $("#homeLink").onclick = e => { e.preventDefault(); NAV = {level: "home"}; rende
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && DUR_POP){ DUR_POP = false; renderTopDur(); return; }
   if (e.key === "Escape" && !$("#settings").open && $("#shell").classList.contains("reading")) closePane();
-  if ((e.key === "j" || e.key === "k") && NAV.level === "account" && CASES && CASES.length && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+  if ((e.key === "j" || e.key === "k") && (NAV.level === "account" || NAV.level === "sla") && CASES && CASES.length && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
     const i = CASES.findIndex(c => c.CaseNumber === OPEN_CASE);
     const n = e.key === "j" ? Math.min(CASES.length - 1, i + 1) : Math.max(0, i - 1);
     loadCase(CASES[n].CaseNumber);

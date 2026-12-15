@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.15-jiralink"  # bump when the page needs new server endpoints
+VERSION = "2026.12.15-slacells"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -943,10 +943,12 @@ def sla_counts(start, end, pf, product, warnings, values=None, targets=None):
     for r in rows:
         nm = (r.get("MilestoneType") or {}).get("Name") or "Milestone"
         pr = (r.get("Case") or {}).get("Priority")
-        state, _, _ = milestone_state(r, targets, days.get(r.get("BusinessHoursId")), pr)
+        state, el, tg = milestone_state(r, targets, days.get(r.get("BusinessHoursId")), pr)
         sev = severity_of(pr, nm) or "Other"
-        x = by.setdefault((nm, sev), {"type": nm, "sev": sev, "kind": milestone_kind(nm), "met": 0, "violated": 0, "open": 0})
+        x = by.setdefault((nm, sev), {"type": nm, "sev": sev, "kind": milestone_kind(nm), "met": 0, "violated": 0, "open": 0, "cases": []})
         x["violated" if state == "violated" else state] += 1
+        if r.get("CaseId"):   # for the click-through ticket list: [case id, m/v/o, elapsed, target] (business minutes)
+            x["cases"].append([r["CaseId"], state[0], None if el is None else round(el), None if tg is None else round(tg)])
     out = sorted(by.values(), key=lambda x: -(x["met"] + x["violated"] + x["open"]))
     _overview_cache[key] = {"at": time.time(), "rows": out}
     return out
@@ -1029,7 +1031,7 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
                     "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
     try:
         data["sla"] = sla_counts(start, end, pf, product, warnings, pod_values, targets)
-        data["prevSla"] = sla_counts(pstart, pend, pf, product, warnings, pod_values, targets)
+        data["prevSla"] = [{k: v for k, v in x.items() if k != "cases"} for x in sla_counts(pstart, pend, pf, product, warnings, pod_values, targets)]
         data["slaTargets"] = targets
     except SFError as e:
         warnings.append(f"SLA milestones: {e}")
@@ -1108,6 +1110,16 @@ def case_list(account, status=None, scope="open", start=None, end=None, product=
     if by_pod:   # keep only this POD's products
         rows = [r for r in rows if pod_of(r.get(pf["name"]) or "(none)") == pod][:300]
     return {"cases": strip_attrs(rows)}
+
+
+def cases_by_id(ids):
+    """Case rows (same shape as case_list) for the given Ids, e.g. the tickets behind an SLA matrix cell."""
+    out = []
+    for i in range(0, len(ids), 200):
+        chunk = ",".join(f"'{x}'" for x in ids[i:i + 200])
+        out += soql("SELECT Id, CaseNumber, Subject, Status, Priority, CreatedDate, LastModifiedDate, IsClosed, ClosedDate, "
+                    f"Owner.Name, Contact.Name, Account.Name, AccountId FROM Case WHERE Id IN ({chunk})")
+    return {"cases": strip_attrs(out)}
 
 
 # ---------------------------------------------------------------- text helpers
@@ -1332,6 +1344,16 @@ class Handler(BaseHTTPRequestHandler):
                 "aiSource": "demo data" if DEMO else load_ai_key()[1],
                 "aiModel": AI_MODEL,
             })
+        if u.path == BASE + "/api/cases-by-id":
+            ids = [re.sub(r"[^A-Za-z0-9]", "", i) for i in urllib.parse.parse_qs(u.query).get("ids", [""])[0].split(",")]
+            ids = [i for i in dict.fromkeys(ids) if i][:600]
+            try:
+                if DEMO:
+                    want = set(ids)
+                    return self._send(200, {"cases": [c for c in demo_overview()["cases"] if c["Id"] in want]})
+                return self._send(200, cases_by_id(ids))
+            except SFError as e:
+                return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
         if u.path in (BASE + "/api/overview", BASE + "/api/account-search", BASE + "/api/cases"):
             q = urllib.parse.parse_qs(u.query)
             g = lambda k: q.get(k, [""])[0]
@@ -1353,14 +1375,23 @@ class Handler(BaseHTTPRequestHandler):
                                         "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
                         def demo_sla(rs, seed):
                             import random as _r
-                            rr = _r.Random(seed); out = []
-                            for sev, share in (("High", .25), ("Medium", .55), ("Low", .2)):
+                            rr = _r.Random(seed); by = {}
+                            tg = parse_targets(g("slat"))
+                            for c in rs:
+                                sev = c["Priority"]
                                 for kind, nm, vr in (("fr", "First Response", .08), ("wa", "Workaround", .2), ("res", "Resolution", .26)):
-                                    tot = int(len(rs) * share * (1 if kind == "fr" else .8)); v = int(tot * max(0, vr + rr.uniform(-.06, .06))); o = int(tot * rr.uniform(.05, .2))
-                                    out.append({"type": f"{nm} - {sev}", "sev": sev, "kind": kind, "met": max(tot - v - o, 0), "violated": v, "open": o})
-                            return out
+                                    if kind != "fr" and rr.random() > .8:
+                                        continue
+                                    t = target_for(f"{nm} - {sev}", tg, 540, sev) or 480
+                                    u_ = rr.random()
+                                    st = "open" if (not c["IsClosed"] and u_ < .25) else "violated" if u_ < .25 + vr else "met"
+                                    el = t * (rr.uniform(1.05, 3) if st == "violated" else rr.uniform(.1, .95))
+                                    x = by.setdefault((nm, sev), {"type": f"{nm} - {sev}", "sev": sev, "kind": kind, "met": 0, "violated": 0, "open": 0, "cases": []})
+                                    x[st] += 1; x["cases"].append([c["Id"], st[0], round(el), round(t)])
+                            return list(by.values())
                         pk = lambda c: (not g("product") or c["Product__c"] == g("product")) and (not dpod or dpod_of(c["Product__c"]) == dpod)
-                        data["sla"], data["prevSla"] = demo_sla([c for c in rows if pk(c)], 1), demo_sla([c for c in prow if pk(c)], 2)
+                        data["sla"] = demo_sla([c for c in rows if pk(c)], 1)
+                        data["prevSla"] = [{k: v for k, v in x.items() if k != "cases"} for x in demo_sla([c for c in prow if pk(c)], 2)]
                         data["pod"] = dpod
                         data.update(arrField={"obj": "Account", "name": "ARR__c", "label": "ARR", "key": "Account.ARR__c"},
                                     arrCandidates=[{"obj": "Account", "name": "ARR__c", "label": "ARR", "filled": 24, "key": "Account.ARR__c"},
