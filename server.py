@@ -44,7 +44,7 @@ KEYCHAIN_SERVICE = "sf-case-dashboard"
 KEYS = ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_DOMAIN_URL")
 API_VERSION = os.environ.get("SF_API_VERSION", "62.0")
 APP_ID = "sf-sla-dashboard"
-VERSION = "2026.12.16-ownersort"  # bump when the page needs new server endpoints
+VERSION = "2026.12.16-hideowners"  # bump when the page needs new server endpoints
 BASE = "/sf-sla"  # every page and API path lives under this prefix
 
 _lock = threading.Lock()
@@ -551,6 +551,48 @@ def norm_product(v):
     return re.sub(r"[^a-z0-9]", "", (v or "").lower())
 
 
+# ---------------------------------------------------------------- hidden ticket owners
+# Owners whose tickets are left out everywhere. Kept in hidden_owners.txt next to this file (one name per line;
+# git-ignored, so names never reach the repo) and edited from Settings → Hide these ticket owners.
+HIDDEN_FILE = HERE / "hidden_owners.txt"
+_hidden = {"names": []}
+
+
+def _clean_name(n):
+    return re.sub(r"\s+", " ", str(n)).strip()
+
+
+def load_hidden():
+    try:
+        lines = HIDDEN_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    _hidden["names"] = list(dict.fromkeys(_clean_name(x) for x in lines if _clean_name(x) and not x.lstrip().startswith("#")))
+
+
+def save_hidden(names):
+    names = list(dict.fromkeys(_clean_name(x) for x in names if _clean_name(x)))
+    HIDDEN_FILE.write_text("# Ticket owners hidden from the dashboard, one per line\n" + "".join(n + "\n" for n in names), encoding="utf-8")
+    _hidden["names"] = names
+
+
+def hidden_set():
+    return {n.casefold() for n in _hidden["names"]}
+
+
+def owner_name(r):
+    o = r.get("Owner") or ((r.get("Case") or {}).get("Owner")) or {}
+    return o.get("Name") or ""
+
+
+def visible(rows):
+    """Drop rows (Case, or CaseMilestone via Case.Owner) owned by a hidden owner."""
+    h = hidden_set()
+    if not h:
+        return rows
+    return [r for r in rows if re.sub(r"\s+", " ", owner_name(r)).strip().casefold() not in h]
+
+
 def make_pod_of(pods_raw):
     """pods_raw: JSON {"Kaustubh": ["Real Device", ...], ...}. Returns product value -> POD name ("General" when no POD lists it).
     Names are compared without case, spaces or punctuation, and near-misses ("Accessbility" / "Accessibility") still match."""
@@ -901,7 +943,7 @@ def sla_counts(start, end, pf, product, warnings, values=None, targets=None):
     """Milestones met / violated / still running for cases created in the window, per milestone type.
     values: the product values of the selected POD (when a POD rather than one product is chosen)."""
     targets = targets or parse_targets(None)
-    key = f"sla|{start}|{end}|{product}|{'~'.join(sorted(values)) if values is not None else '*'}|{json.dumps(targets, sort_keys=True)}"
+    key = f"sla|{'~'.join(sorted(hidden_set()))}|{start}|{end}|{product}|{'~'.join(sorted(values)) if values is not None else '*'}|{json.dumps(targets, sort_keys=True)}"
     c = _overview_cache.get(key)
     if c and time.time() - c["at"] < 180:
         return c["rows"]
@@ -918,10 +960,21 @@ def sla_counts(start, end, pf, product, warnings, values=None, targets=None):
     w = " AND ".join(where)
     # one row per milestone, so each can be judged against the dashboard's targets
     rows = soql_first_working([
-        f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, ActualElapsedTimeInMins, "
+        f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, Case.Owner.Name, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, ActualElapsedTimeInMins, "
         f"TimeRemainingInMins, TimeSinceTargetInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
+        f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, Case.Owner.Name, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
         f"SELECT CaseId, MilestoneType.Name, Case.Priority, Case.CreatedDate, Case.IsClosed, IsCompleted, IsViolated, TargetResponseInMins, ElapsedTimeInMins, BusinessHoursId FROM CaseMilestone WHERE {w}",
     ], warnings, "SLA milestones")
+    if hidden_set() and rows and not any(owner_name(r) for r in rows):   # owner not readable through the milestone: look it up on the cases
+        ids = list({r["CaseId"] for r in rows if r.get("CaseId")})
+        own = {}
+        for i in range(0, len(ids), 200):
+            chunk = ",".join(f"'{x}'" for x in ids[i:i + 200])
+            for c in soql(f"SELECT Id, Owner.Name FROM Case WHERE Id IN ({chunk})"):
+                own[c["Id"]] = c.get("Owner")
+        for r in rows:
+            r.setdefault("Case", {})["Owner"] = own.get(r.get("CaseId"))
+    rows = visible(rows)
     days = bh_day_minutes([r.get("BusinessHoursId") for r in rows])
     # First Response comes from the email thread: our first outgoing email after the case opened
     fr_rows = [r for r in rows if milestone_kind((r.get("MilestoneType") or {}).get("Name")) == "fr" and r.get("CaseId")]
@@ -986,13 +1039,13 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
         _overview_cache[key] = cached
     # the same-length window before, for "vs previous period"
     pstart, pend = prev_window(start, end)
-    pkey = f"prev|{pstart}|{pend}|{scope}|{case_arr or ''}"
+    pkey = f"prev2|{pstart}|{pend}|{scope}|{case_arr or ''}"
     pc = _overview_cache.get(pkey)
     if refresh or not pc or time.time() - pc["at"] > 600:
         extra = (f", {pf['name']}" if pf else "") + (f", {case_arr}" if case_arr else "")
         pw = [f"CreatedDate >= {pstart}", f"CreatedDate < {pend}"] + (["IsClosed = false"] if scope == "open" else [])
         try:
-            prow = soql(f"SELECT Id, AccountId, Status, IsClosed, CreatedDate, ClosedDate{extra} FROM Case WHERE " + " AND ".join(pw) + " ORDER BY CreatedDate DESC")
+            prow = soql(f"SELECT Id, AccountId, Status, IsClosed, CreatedDate, ClosedDate, Owner.Name{extra} FROM Case WHERE " + " AND ".join(pw) + " ORDER BY CreatedDate DESC")
         except SFError as e:
             prow = []
             warnings.append(f"Previous period: {e}")
@@ -1022,11 +1075,12 @@ def overview(start=None, end=None, product="", scope="all", refresh=False, arr=N
             if r.get("AccountId") and isinstance(v, (int, float)) and r["AccountId"] not in per_acc:
                 per_acc[r["AccountId"]] = v
     pname = pf["name"] if pf else None
-    data = aggregate(cached["rows"], pname, product, lookup, series=True, pod_of=pod_of, pod=pod)
-    prev = aggregate(pc["rows"], pname, product, lookup, pod_of=pod_of, pod=pod)
+    cur_rows, prev_rows = visible(cached["rows"]), visible(pc["rows"])
+    data = aggregate(cur_rows, pname, product, lookup, series=True, pod_of=pod_of, pod=pod)
+    prev = aggregate(prev_rows, pname, product, lookup, pod_of=pod_of, pod=pod)
     pod_values = None
     if pod and not product and pname:
-        pod_values = sorted({(r.get(pname) or "(none)") for r in cached["rows"] + pc["rows"] if pod_of((r.get(pname) or "(none)")) == pod})
+        pod_values = sorted({(r.get(pname) or "(none)") for r in cur_rows + prev_rows if pod_of((r.get(pname) or "(none)")) == pod})
     data["prev"] = {"start": pstart, "end": pend, "openCases": prev["openCases"], "medianCloseMin": prev["medianCloseMin"],
                     "accounts": [{"arr": a["arr"], "total": a["total"], "byStatus": a["byStatus"]} for a in prev["accounts"]]}
     try:
@@ -1071,7 +1125,7 @@ def account_search(q, arr=None):
         if case_f:
             for r in soql(f"SELECT AccountId, {case_f} FROM Case WHERE AccountId IN ({inlist}) AND {case_f} != null ORDER BY CreatedDate DESC LIMIT 2000"):
                 case_vals.setdefault(r["AccountId"], r.get(case_f))
-        for r in soql(f"SELECT AccountId, Status FROM Case WHERE IsClosed = false AND AccountId IN ({inlist})"):
+        for r in visible(soql(f"SELECT AccountId, Status, Owner.Name FROM Case WHERE IsClosed = false AND AccountId IN ({inlist})")):
             c = counts.setdefault(r["AccountId"], {"total": 0, "byStatus": {}})
             c["total"] += 1
             c["byStatus"][r["Status"]] = c["byStatus"].get(r["Status"], 0) + 1
@@ -1107,6 +1161,7 @@ def case_list(account, status=None, scope="open", start=None, end=None, product=
         "Owner.Name, Contact.Name, Account.Name" + (f", {pf['name']}" if by_pod else "") + " FROM Case WHERE " + " AND ".join(where) +
         f" ORDER BY IsClosed ASC, CreatedDate DESC LIMIT {2000 if by_pod else 300}",
     ], [], "Cases")
+    rows = visible(rows)
     if by_pod:   # keep only this POD's products
         rows = [r for r in rows if pod_of(r.get(pf["name"]) or "(none)") == pod][:300]
     return {"cases": strip_attrs(rows)}
@@ -1119,7 +1174,7 @@ def cases_by_id(ids):
         chunk = ",".join(f"'{x}'" for x in ids[i:i + 200])
         out += soql("SELECT Id, CaseNumber, Subject, Status, Priority, CreatedDate, LastModifiedDate, IsClosed, ClosedDate, "
                     f"Owner.Name, Contact.Name, Account.Name, AccountId FROM Case WHERE Id IN ({chunk})")
-    return {"cases": strip_attrs(out)}
+    return {"cases": strip_attrs(visible(out))}
 
 
 # ---------------------------------------------------------------- text helpers
@@ -1343,6 +1398,7 @@ class Handler(BaseHTTPRequestHandler):
                 "aiConfigured": DEMO or bool(load_ai_key()[0]),
                 "aiSource": "demo data" if DEMO else load_ai_key()[1],
                 "aiModel": AI_MODEL,
+                "hiddenOwners": _hidden["names"],
             })
         if u.path == BASE + "/api/cases-by-id":
             ids = [re.sub(r"[^A-Za-z0-9]", "", i) for i in urllib.parse.parse_qs(u.query).get("ids", [""])[0].split(",")]
@@ -1350,7 +1406,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if DEMO:
                     want = set(ids)
-                    return self._send(200, {"cases": [c for c in demo_overview()["cases"] if c["Id"] in want]})
+                    return self._send(200, {"cases": [c for c in visible(demo_overview()["cases"]) if c["Id"] in want]})
                 return self._send(200, cases_by_id(ids))
             except SFError as e:
                 return self._send(e.status if 400 <= e.status < 600 else 500, {"error": str(e)})
@@ -1360,6 +1416,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if DEMO:
                     demo = demo_overview()
+                    demo = {**demo, "cases": visible(demo["cases"])}
                     st_, en_ = g("start"), g("end")
                     dpod_of = make_pod_of(g("pods")); dpod = g("pod") if dpod_of else ""
                     inper = lambda c: (not st_ or c["CreatedDate"][:19] >= st_[:19]) and (not en_ or c["CreatedDate"][:19] < en_[:19])
@@ -1477,6 +1534,16 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except Exception:
             return self._send(400, {"error": "Bad JSON"})
+
+        if u.path == BASE + "/api/hidden-owners":
+            names = body.get("names")
+            if not isinstance(names, list):
+                return self._send(400, {"error": "names must be a list"})
+            try:
+                save_hidden(names)
+            except OSError as e:
+                return self._send(500, {"error": f"Couldn't save {HIDDEN_FILE.name}: {e}"})
+            return self._send(200, {"hiddenOwners": _hidden["names"]})
 
         if u.path == BASE + "/api/credentials":
             creds = {
@@ -1599,6 +1666,7 @@ def main():
     ap.add_argument("--demo", action="store_true", help="serve sample data, no Salesforce calls")
     a = ap.parse_args()
     DEMO = a.demo
+    load_hidden()
     url = f"http://127.0.0.1:{a.port}{BASE}"
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)

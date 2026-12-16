@@ -545,6 +545,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
       <div><button class="btn sm" type="button" id="slaReset">Reset to standard matrix</button></div>
       <label>PODs (one per line: <i>Name: product, product, …</i>). Products not listed go to General.<textarea id="fPods" rows="4" spellcheck="false"></textarea></label>
       <div class="small muted" id="podGeneral"></div>
+      <label>Hide these ticket owners (one per line). Their tickets are left out of every count, chart and list; a case opened directly by number still shows. Saved on this computer in hidden_owners.txt.<textarea id="fHidden" rows="4" spellcheck="false"></textarea></label>
       <label>Jira browse URL (optional, for linking issue keys)<input type="text" id="fJira" placeholder="https://lambdatest.atlassian.net/jira/browse/"></label>
       <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
       <div class="small muted" id="aiNote">AI case brief (optional). Without a key, the brief and sentiment are rule-based.</div>
@@ -565,7 +566,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.16-ownersort";
+const PAGE_VERSION = "2026.12.16-hideowners";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -614,6 +615,7 @@ function classify(status, map){
 const CLASS_LABEL = {us:"With us", customer:"With customer", closed:"Closed"};
 
 // ---------- api
+const getHidden = () => (STATUS && STATUS.hiddenOwners) || [];   // kept by the server in hidden_owners.txt
 async function api(path, opts){
   const r = await fetch(path, opts);
   let j = null; try{ j = await r.json(); }catch{}
@@ -646,6 +648,7 @@ function openSettings(){
   $("#fSlaMatrix").innerHTML = `<span></span>${KINDS.map(([, l]) => `<b>${l}</b>`).join("")}` +
     SEVS.map(sv => `<b>${sv}</b>${KINDS.map(([k]) => `<input type="text" data-sev="${sv}" data-k="${k}" value="${esc(tg[sv][k])}" aria-label="${sv} ${k}">`).join("")}`).join("");
   $("#slaReset").onclick = () => { document.querySelectorAll("#fSlaMatrix input").forEach(i => i.value = DEFAULT_MATRIX[i.dataset.sev][i.dataset.k]); };
+  $("#fHidden").value = getHidden().join("\n");
   $("#fPods").value = Object.entries(getPods()).map(([n, ps]) => `${n}: ${ps.join(", ")}`).join("\n");
   const gen = ((OV && OV.products) || []).filter(p => p.pod === "General");
   $("#podGeneral").innerHTML = gen.length ? `In General for this period (${gen.length}): ${gen.map(p => `${esc(p.value)} (${p.count})`).join(", ")}` : "";
@@ -677,11 +680,22 @@ function saveMapping(){
   document.querySelectorAll("#fSlaMatrix input").forEach(i => { (mx[i.dataset.sev] = mx[i.dataset.sev] || {})[i.dataset.k] = parseDur(i.value) ? i.value.trim() : DEFAULT_MATRIX[i.dataset.sev][i.dataset.k]; });
   store.set("slaMatrix", mx);
   const slaChanged = slaBefore !== JSON.stringify(slaTargets());
+  const hidNow = [...new Set($("#fHidden").value.split(/\n|,/).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean))];
+  const hidChanged = JSON.stringify(getHidden()) !== JSON.stringify(hidNow);
+  if (hidChanged) saveHidden(hidNow);
   const arrBefore = store.get("arrField", ""), arrNow = $("#fArr").value;
   store.set("arrField", arrNow);
   if (DATA) render(DATA);
   if (arrNow !== arrBefore || podsChanged || slaChanged) loadOverview();
   else if (OV) renderNav();
+}
+async function saveHidden(names){
+  try{
+    const r = await api("/sf-sla/api/hidden-owners", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({names})});
+    if (STATUS) STATUS.hiddenOwners = r.hiddenOwners;
+    if (NAV.level !== "search") NAV = {level: "home"};
+    loadOverview();
+  }catch(e){ const m = $("#credMsg"); if (m){ m.className = "msg bad"; m.textContent = e.message; } }
 }
 $("#settingsBtn").onclick = openSettings;
 $("#saveMapBtn").onclick = () => { saveMapping(); const m=$("#credMsg"); m.className="msg ok"; m.textContent="Mapping saved in this browser."; };

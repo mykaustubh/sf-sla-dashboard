@@ -142,6 +142,9 @@ The dashboard judges SLA milestones against this matrix rather than the Salesfor
 - **Click a matrix box** to list its tickets (most overdue first), with Violated / Running / Met chips; click a ticket to open it in the reading pane.
 - **First Response is measured from the email thread**, not from Salesforce's First Response milestone clock (some flows only complete that milestone when the case closes). It runs from case creation to the first email we send, skipping drafts, auto-acknowledgements (sent within 90 seconds, "case has been created" style subjects, or no-reply senders). Business time uses the milestone's Business Hours (working days, hours and time zone; holidays are not subtracted). If no reply has gone out yet, the clock keeps running; for a closed case with no outgoing email, Salesforce's own clock is used. Workaround and Resolution still use Salesforce's milestone clocks.
 
+### Hidden ticket owners
+**Settings → Hide these ticket owners** (one name per line, a person or a queue) leaves their tickets out of everything: KPIs, charts, the SLA matrix and its owner drill-down, account counts and ticket lists. A case opened directly by number or link still shows. The list is saved on your computer in `hidden_owners.txt` next to `server.py` (git-ignored, so names never reach the repo); you can also edit that file and restart.
+
 ### Case view
 
 - **SLA matrix**: milestones with Met or Violated, the business-hours target, time taken or time left, and the due date. Jira and Due Date rows appear when those fields exist on the case.
