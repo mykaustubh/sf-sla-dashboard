@@ -466,6 +466,17 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 .heat-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .ramp{display:inline-flex;align-items:center;gap:3px}.ramp i{width:14px;height:10px;border-radius:2px;display:inline-block}
 .olist{display:grid;gap:8px}
+.slo{display:grid;gap:6px}
+.slo-row{display:grid;grid-template-columns:minmax(120px,1.1fr) 62px minmax(120px,2fr) minmax(150px,auto) 18px;gap:12px;align-items:center;font-size:13px;
+  padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit;transition:box-shadow .15s,transform .15s}
+.slo-row:hover,.slo-row:focus-visible{box-shadow:0 0 0 2px var(--brand) inset;transform:translateY(-1px);outline:none}
+.slo-row .pct{font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.slo-row .pct.ok{color:var(--good-ink)}.slo-row .pct.warn{color:var(--warn-ink)}.slo-row .pct.bad{color:var(--bad-ink)}
+.slo-row .cnt{font-size:12px;color:var(--text-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.slo-row .go{color:var(--text-muted)}
+.slo-head{display:grid;grid-template-columns:minmax(120px,1.1fr) 62px minmax(120px,2fr) minmax(150px,auto) 18px;gap:12px;padding:0 12px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.slo-row.all{background:var(--surface-2)}
+@container (max-width:620px){.slo-row,.slo-head{grid-template-columns:1fr 54px 18px}.slo-row .sbar,.slo-row .cnt,.slo-head .hb,.slo-head .hc{display:none}}
 .orow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 64px;gap:10px;align-items:center;font-size:13px}
 .oname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ob{display:flex;align-items:center;gap:8px}
@@ -550,7 +561,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.15-pickers";
+const PAGE_VERSION = "2026.12.16-slaowners";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -1694,7 +1705,7 @@ async function loadOverview(refresh){
   const pd = $("#fPod"); if (pd) pd.disabled = true;
   try{
     OV = await api("/sf-sla/api/overview?" + qs() + (refresh ? "&refresh=1" : ""));
-    if (NAV.level === "sla"){ const st = NAV.st; await openSlaCell(NAV.sev, NAV.kind); NAV.st = st; return renderNav(); }
+    if (NAV.level === "sla"){ const st = NAV.st, ow = NAV.owner; await openSlaCell(NAV.sev, NAV.kind); NAV.st = st; NAV.owner = ow; return renderNav(); }
     if (NAV.level === "account" && NAV.account){ const fresh = OV.accounts.find(a => a.id === NAV.account.id); return openAccount(fresh || {...NAV.account, total: 0, byStatus: {}}, NAV.status); }
     renderNav();
   }catch(e){ $("#nav").innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
@@ -1728,7 +1739,11 @@ function crumbs(){
   if (NAV.tile && NAV.level === "account") parts.push(`<span>›</span><button data-nav="tile">${{all: "All active tickets", esc: "Escalated tickets", acr: "Awaiting customer (ACR)"}[NAV.tile]}</button>`);
   if (NAV.from === "search" && NAV.level === "account") parts.push(`<span>›</span><button data-nav="search">Search “${esc(NAV.q)}”</button>`);
   if (NAV.level === "account") parts.push(`<span>›</span><b>${esc(NAV.account.name)}</b>`);
-  if (NAV.level === "sla") parts.push(`<span>›</span><b>SLA · ${esc(NAV.sev)} ${esc(KINDS.find(x => x[0] === NAV.kind)[1])}</b>`);
+  if (NAV.level === "sla"){
+    const lab = `SLA · ${esc(NAV.sev)} ${esc(KINDS.find(x => x[0] === NAV.kind)[1])}`;
+    if (NAV.owner == null) parts.push(`<span>›</span><b>${lab}</b>`);
+    else parts.push(`<span>›</span><button data-nav="slacell">${lab}</button><span>›</span><b>${NAV.owner === "*" ? "All owners" : esc(NAV.owner)}</b>`);
+  }
   return `<div class="crumbs">${parts.join("")}</div>`;
 }
 
@@ -2202,6 +2217,7 @@ function bindNav(){
     else if (t === "band") NAV = {level: "band", band: NAV.band};
     else if (t === "search") return searchAccounts(NAV.q);
     else if (t === "tile") NAV = {level: "band", tile: NAV.tile};
+    else if (t === "slacell"){ NAV.owner = null; NAV.st = ""; renderNav(); if (NAV.ownScroll) $("#nav").scrollTop = NAV.ownScroll; return; }
     renderNav();
   });
   const toList = () => { const top = nav.scrollTop; renderNav(); $("#nav").scrollTop = top; };
@@ -2215,6 +2231,7 @@ function bindNav(){
   nav.querySelectorAll("[data-mx]").forEach(el => { const go = () => { const [sv, k] = el.dataset.mx.split("|"); openSlaCell(sv, k); };
     el.onclick = go; el.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); go(); } }; });
   nav.querySelectorAll("[data-slast]").forEach(el => el.onclick = () => { NAV.st = el.dataset.slast; renderNav(); });
+  nav.querySelectorAll("[data-slaowner]").forEach(el => el.onclick = () => { NAV.ownScroll = nav.scrollTop; NAV.owner = el.dataset.slaowner; NAV.st = ""; renderNav(); $("#nav").scrollTop = 0; });
   nav.querySelectorAll("[data-stf]").forEach(el => el.onclick = () => {
     const st = el.dataset.stf; HOME.stf = HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st ? null : {kind: "status", key: st}; toList();
   });
@@ -2251,7 +2268,7 @@ async function openSlaCell(sev, kind){
     .forEach(x => (x.cases || []).forEach(([id, st, el, tg]) => { const p = info.get(id);   // worst milestone wins per case
       if (!p || "vom".indexOf(st) < "vom".indexOf(p.st)) info.set(id, {st, el, tg}); }));
   HOME.scroll = $("#nav").scrollTop;
-  NAV = {level: "sla", sev, kind, st: "", info};
+  NAV = {level: "sla", sev, kind, st: "", info, owner: null};
   CASES = null; renderNav();
   try{
     const ids = [...info.keys()];
@@ -2264,10 +2281,37 @@ async function openSlaCell(sev, kind){
   }catch(e){ CASES = []; NAV.err = e.message; }
   renderNav();
 }
-function slaListHtml(){
+const ownerOf = c => (c.Owner && c.Owner.Name) || "(No owner)";
+function slaOwnersHtml(){
+  CASES = null;   // no ticket rows at this level (j/k keys)
   const T = slaTargets(), kl = KINDS.find(x => x[0] === NAV.kind)[1];
-  const all = NAV.all || [], cnt = k => all.filter(c => c._sla.st === k).length;
+  const head = `<div class="h1">${esc(NAV.sev)} · ${esc(kl)} within ${esc(durLabel(T[NAV.sev][NAV.kind]))}</div>`;
+  if (!NAV.all) return head + `<div class="hsub">${NAV.err ? esc(NAV.err) : "Loading ticket owners…"}</div>` + (NAV.err ? "" : `<div class="pad"><div class="skeleton"></div><br><div class="skeleton" style="width:80%"></div></div>`);
+  const by = new Map();
+  NAV.all.forEach(c => { const o = ownerOf(c), x = by.get(o) || {o, m: 0, v: 0, r: 0}; x[c._sla.st === "o" ? "r" : c._sla.st]++; by.set(o, x); });
+  const tone = p => p == null ? "" : p >= 90 ? "ok" : p >= 75 ? "warn" : "bad";
+  const pctOf = x => x.m + x.v ? x.m / (x.m + x.v) * 100 : null;
+  const list = [...by.values()].sort((a, b) => b.v - a.v || (pctOf(a) ?? 101) - (pctOf(b) ?? 101) || (b.m + b.v + b.r) - (a.m + a.v + a.r));
+  const tot = NAV.all.reduce((a, c) => (a[c._sla.st === "o" ? "r" : c._sla.st]++, a), {o: "*", m: 0, v: 0, r: 0});
+  const row = (x, label, cls = "") => { const p = pctOf(x), n = x.m + x.v + x.r;
+    return `<button class="slo-row ${cls}" data-slaowner="${esc(x.o)}" title="${esc(label)}: ${x.m} met · ${x.v} violated · ${x.r} still running">
+      <span class="oname">${esc(label)}</span>
+      <span class="pct ${tone(p)}">${p == null ? "—" : Math.round(p) + "%"}</span>
+      <span class="sbar thin">${x.m ? `<i style="flex:${x.m};background:var(--c-closed)"></i>` : ""}${x.v ? `<i style="flex:${x.v};background:var(--c-esc)"></i>` : ""}${x.r ? `<i style="flex:${x.r};background:var(--c-prog)"></i>` : ""}</span>
+      <span class="cnt">${x.m} met · <b style="color:${x.v ? "var(--bad-ink)" : "inherit"}">${x.v} violated</b> · ${x.r} running · ${n}</span>
+      <span class="go">›</span></button>`; };
+  return head + `<div class="hsub">${NAV.all.length} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · ${by.size} owner${by.size === 1 ? "" : "s"} · most violations first</div>
+    <div class="slo"><div class="slo-head"><span>Ticket owner</span><span>Met</span><span class="hb">Met · violated · running</span><span class="hc">Tickets</span><span></span></div>
+    ${list.map(x => row(x, x.o)).join("")}${by.size > 1 ? row(tot, "All owners", "all") : ""}</div>
+    <div class="alegend"><span class="lg"><i style="background:var(--c-closed)"></i>Met</span><span class="lg"><i style="background:var(--c-esc)"></i>Violated</span><span class="lg"><i style="background:var(--c-prog)"></i>Still running</span>
+      <span class="small muted">Met % = met ÷ finished milestones · owner = current case owner</span></div>`;
+}
+function slaListHtml(){
+  if (NAV.owner == null) return slaOwnersHtml();
+  const T = slaTargets(), kl = KINDS.find(x => x[0] === NAV.kind)[1];
+  const all = (NAV.all || []).filter(c => NAV.owner === "*" || ownerOf(c) === NAV.owner), cnt = k => all.filter(c => c._sla.st === k).length;
   CASES = NAV.all ? all.filter(c => !NAV.st || c._sla.st === NAV.st) : null;
+  const who = NAV.owner === "*" ? "" : ` · ${esc(NAV.owner)}`;
   const fm = x => x == null ? "—" : fmtMins(x, true);
   const chip = s => { const [l, k] = SLA_ST[s.st];
     const t = s.el == null ? l : s.st === "v" ? `${l} · ${fm(s.el - s.tg)} over` : s.st === "o" ? `${l} · ${s.tg != null && s.el != null ? fm(Math.max(0, s.tg - s.el)) + " left" : ""}` : `${l} · in ${fm(s.el)}`;
@@ -2279,9 +2323,9 @@ function slaListHtml(){
           <span>${esc(c.Account ? c.Account.Name : "")}</span><span>· ${esc(c.Owner ? c.Owner.Name : "")}</span></span></div>`).join("")
     : `<div class="empty" style="padding:30px">${NAV.err ? esc(NAV.err) : "No tickets."}</div>`;
   const b = (k, l, n) => `<button class="stc ${k === "v" ? "st-esc" : k === "m" ? "st-closed" : k === "o" ? "st-prog" : "st-other"} ${NAV.st === k ? "on" : ""}" data-slast="${k}"><b>${n}</b>${l}</button>`;
-  return `<div class="h1">${esc(NAV.sev)} · ${esc(kl)} within ${esc(durLabel(T[NAV.sev][NAV.kind]))}</div>
-    <div class="hsub">${NAV.info.size} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · most overdue first</div>
-    <div class="toolbar"><div class="stchips" style="flex:1">${b("", "All", all.length || NAV.info.size)}${b("v", "Violated", cnt("v"))}${b("o", "Running", cnt("o"))}${b("m", "Met", cnt("m"))}</div></div>
+  return `<div class="h1">${esc(NAV.sev)} · ${esc(kl)} within ${esc(durLabel(T[NAV.sev][NAV.kind]))}${who}</div>
+    <div class="hsub">${all.length} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · most overdue first</div>
+    <div class="toolbar"><div class="stchips" style="flex:1">${b("", "All", all.length)}${b("v", "Violated", cnt("v"))}${b("o", "Running", cnt("o"))}${b("m", "Met", cnt("m"))}</div></div>
     <div class="cases">${rows}</div>`;
 }
 
