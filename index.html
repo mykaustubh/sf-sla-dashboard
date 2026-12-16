@@ -476,6 +476,10 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 .slo-row .go{color:var(--text-muted)}
 .slo-head{display:grid;grid-template-columns:minmax(120px,1.1fr) 62px minmax(120px,2fr) minmax(150px,auto) 18px;gap:12px;padding:0 12px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .slo-row.all{background:var(--surface-2)}
+.ssort{all:unset;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;display:inline-flex;gap:4px;align-items:center;border-radius:4px}
+.ssort:hover,.ssort.on{color:var(--text)}.ssort:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ssort .sarr{font-size:10px;opacity:.55}.ssort.on .sarr{opacity:1;color:var(--brand)}
+.osorts{display:flex;align-items:center;gap:10px;margin:4px 0 12px}.osorts .seg3 button{padding:6px 12px;font-size:13px}
 @container (max-width:620px){.slo-row,.slo-head{grid-template-columns:1fr 54px 18px}.slo-row .sbar,.slo-row .cnt,.slo-head .hb,.slo-head .hc{display:none}}
 .orow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 64px;gap:10px;align-items:center;font-size:13px}
 .oname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -561,7 +565,7 @@ button.lg{cursor:pointer}button.lg:hover{color:var(--text-primary)}button.lg.on{
 
 <script>
 "use strict";
-const PAGE_VERSION = "2026.12.16-slaowners";
+const PAGE_VERSION = "2026.12.16-ownersort";
 const DEFAULT_REF = ""; // optional: a case link, Id or number to open when nothing else is given
 const DEFAULT_CUSTOMER = ["Awaiting For Customer","Awaiting Customer Response","Awaiting Customer","Customer Call Scheduled","Pending Customer","On Hold"];
 const DEFAULT_CLOSED = ["Closed","Merged","Resolved","Solved"];
@@ -2231,6 +2235,11 @@ function bindNav(){
   nav.querySelectorAll("[data-mx]").forEach(el => { const go = () => { const [sv, k] = el.dataset.mx.split("|"); openSlaCell(sv, k); };
     el.onclick = go; el.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); go(); } }; });
   nav.querySelectorAll("[data-slast]").forEach(el => el.onclick = () => { NAV.st = el.dataset.slast; renderNav(); });
+  nav.querySelectorAll("[data-osort]").forEach(el => el.onclick = () => {
+    const k = el.dataset.osort, cur = store.get("ownerSort", {k: "vio", d: -1});
+    const first = {met: 1, name: 1, n: -1, vio: -1}[k];      // first click: worst met %, A→Z, most tickets
+    store.set("ownerSort", {k, d: cur.k === k && k !== "vio" ? -cur.d : first});
+    const top = nav.scrollTop; renderNav(); $("#nav").scrollTop = top; });
   nav.querySelectorAll("[data-slaowner]").forEach(el => el.onclick = () => { NAV.ownScroll = nav.scrollTop; NAV.owner = el.dataset.slaowner; NAV.st = ""; renderNav(); $("#nav").scrollTop = 0; });
   nav.querySelectorAll("[data-stf]").forEach(el => el.onclick = () => {
     const st = el.dataset.stf; HOME.stf = HOME.stf && HOME.stf.kind === "status" && HOME.stf.key === st ? null : {kind: "status", key: st}; toList();
@@ -2291,7 +2300,22 @@ function slaOwnersHtml(){
   NAV.all.forEach(c => { const o = ownerOf(c), x = by.get(o) || {o, m: 0, v: 0, r: 0}; x[c._sla.st === "o" ? "r" : c._sla.st]++; by.set(o, x); });
   const tone = p => p == null ? "" : p >= 90 ? "ok" : p >= 75 ? "warn" : "bad";
   const pctOf = x => x.m + x.v ? x.m / (x.m + x.v) * 100 : null;
-  const list = [...by.values()].sort((a, b) => b.v - a.v || (pctOf(a) ?? 101) - (pctOf(b) ?? 101) || (b.m + b.v + b.r) - (a.m + a.v + a.r));
+  const OS = store.get("ownerSort", {k: "vio", d: -1}), n3 = x => x.m + x.v + x.r;
+  const byVio = (a, b) => b.v - a.v || (pctOf(a) ?? 101) - (pctOf(b) ?? 101) || n3(b) - n3(a);
+  const cmp = {
+    vio: byVio,
+    met: (a, b) => { const pa = pctOf(a), pb = pctOf(b);          // owners with nothing finished yet always go last
+      if (pa == null || pb == null) return (pa == null) - (pb == null) || byVio(a, b);
+      return OS.d * (pa - pb) || n3(b) - n3(a); },
+    name: (a, b) => OS.d * a.o.localeCompare(b.o, undefined, {sensitivity: "base"}),
+    n: (a, b) => OS.d * (n3(a) - n3(b)) || byVio(a, b),
+  }[OS.k] || byVio;
+  const list = [...by.values()].sort(cmp);
+  const sortBtn = (k, label, cls = "") => { const on = OS.k === k;
+    const arrow = on ? (k === "name" ? (OS.d > 0 ? "A→Z" : "Z→A") : (OS.d > 0 ? "↑" : "↓")) : "⇅";
+    return `<button class="ssort ${cls} ${on ? "on" : ""}" data-osort="${k}" title="Sort by ${label.toLowerCase()}">${label} <span class="sarr">${arrow}</span></button>`; };
+  const sortLabel = {vio: "most violations first", met: OS.d > 0 ? "lowest met % first" : "highest met % first",
+    name: OS.d > 0 ? "owner A→Z" : "owner Z→A", n: OS.d > 0 ? "fewest tickets first" : "most tickets first"}[OS.k] || "most violations first";
   const tot = NAV.all.reduce((a, c) => (a[c._sla.st === "o" ? "r" : c._sla.st]++, a), {o: "*", m: 0, v: 0, r: 0});
   const row = (x, label, cls = "") => { const p = pctOf(x), n = x.m + x.v + x.r;
     return `<button class="slo-row ${cls}" data-slaowner="${esc(x.o)}" title="${esc(label)}: ${x.m} met · ${x.v} violated · ${x.r} still running">
@@ -2300,8 +2324,12 @@ function slaOwnersHtml(){
       <span class="sbar thin">${x.m ? `<i style="flex:${x.m};background:var(--c-closed)"></i>` : ""}${x.v ? `<i style="flex:${x.v};background:var(--c-esc)"></i>` : ""}${x.r ? `<i style="flex:${x.r};background:var(--c-prog)"></i>` : ""}</span>
       <span class="cnt">${x.m} met · <b style="color:${x.v ? "var(--bad-ink)" : "inherit"}">${x.v} violated</b> · ${x.r} running · ${n}</span>
       <span class="go">›</span></button>`; };
-  return head + `<div class="hsub">${NAV.all.length} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · ${by.size} owner${by.size === 1 ? "" : "s"} · most violations first</div>
-    <div class="slo"><div class="slo-head"><span>Ticket owner</span><span>Met</span><span class="hb">Met · violated · running</span><span class="hc">Tickets</span><span></span></div>
+  return head + `<div class="hsub">${NAV.all.length} tickets created ${esc(periodLabel())}${FILT.pod ? ` · ${esc(FILT.pod)}` : ""}${FILT.product ? ` · ${esc(FILT.product)}` : ""} · ${by.size} owner${by.size === 1 ? "" : "s"} · ${sortLabel}</div>
+    <div class="toolbar osorts"><span class="small muted">Sort</span>
+      <div class="seg3">${[["vio", "Most violations"], ["met", "Met %"], ["name", "Name"], ["n", "Tickets"]].map(([k, l]) => {
+        const on = OS.k === k, a = !on || k === "vio" ? "" : k === "name" ? (OS.d > 0 ? " A→Z" : " Z→A") : (OS.d > 0 ? " ↑" : " ↓");
+        return `<button class="${on ? "on" : ""}" data-osort="${k}">${l}${a}</button>`; }).join("")}</div></div>
+    <div class="slo"><div class="slo-head">${sortBtn("name", "Ticket owner")}${sortBtn("met", "Met")}<span class="hb">Met · violated · running</span>${sortBtn("n", "Tickets", "hc")}<span></span></div>
     ${list.map(x => row(x, x.o)).join("")}${by.size > 1 ? row(tot, "All owners", "all") : ""}</div>
     <div class="alegend"><span class="lg"><i style="background:var(--c-closed)"></i>Met</span><span class="lg"><i style="background:var(--c-esc)"></i>Violated</span><span class="lg"><i style="background:var(--c-prog)"></i>Still running</span>
       <span class="small muted">Met % = met ÷ finished milestones · owner = current case owner</span></div>`;
